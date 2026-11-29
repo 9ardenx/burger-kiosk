@@ -1,6 +1,8 @@
 import {franchiseStores} from './franchise.mjs';
 import {invitationPreview,acceptInvitation,sendInvitation} from './invitations.mjs';
 import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
+import {receiptInsert,receiptLink,readReceipt} from './receipts.mjs';
+import {refundToss} from './refunds.mjs';
 import {notificationConfig,notificationEvents,subscribePush,pushStatus,unsubscribePush,testPush,scheduleNotifications} from './notifications.mjs';
 import {storeProfile,saveStoreProfile} from './store-profile.mjs';
 import {hqSales} from './hq-sales.mjs';
@@ -67,6 +69,7 @@ async function catalog(db, includeSold=false, publicView=false) {
 
 const orderSelect = `SELECT o.id,o.number,CASE WHEN o.cancelled_at IS NOT NULL THEN 'CANCELLED' ELSE o.status END AS status,o.total,o.created_at,
   o.cancelled_at,o.cancelled_by,o.cancel_reason,o.dining_type,o.restock_on_cancel,
+  (SELECT json_object('status',r.status,'notice',r.last_error) FROM payment_refund r JOIN payment p ON p.id=r.payment_id WHERE p.order_id=o.id) AS refund,
   (SELECT json_group_array(json_object('name',i.name,'quantity',i.quantity,'price',i.price,'regular_price',i.regular_price,'promotion',json(i.promotion),'variants',json(i.choice_snapshot),
     'options',json((SELECT json_group_array(json_object('name',x.name,'option_price',x.option_price))
       FROM order_item_option x WHERE x.item_id=i.id)))) FROM order_item i WHERE i.order_id=o.id) AS items,
@@ -77,7 +80,7 @@ const orderSelect = `SELECT o.id,o.number,CASE WHEN o.cancelled_at IS NOT NULL T
     ELSE json_object('id',p.id,'status',p.status,'mode',p.mode) END FROM payment p
      WHERE p.order_id=o.id ORDER BY p.rowid DESC LIMIT 1) AS payment FROM orders o`;
 function toView(row) {
-  return {...row,items:JSON.parse(row.items).map(({variants,options,...item})=>({...item,options:[...variants,...options]})),payment:row.payment?JSON.parse(row.payment):null};
+  return {...row,refund:row.refund?JSON.parse(row.refund):null,items:JSON.parse(row.items).map(({variants,options,...item})=>({...item,options:[...variants,...options]})),payment:row.payment?JSON.parse(row.payment):null};
 }
 async function readOrder(db,id,customer) {
   const row=await statement(db,orderSelect+" WHERE o.id=? AND o.customer=? AND o.store_id=?",id,customer,storeId(db)).first();
@@ -131,6 +134,7 @@ async function createOrder(db,customer,body) {
     for(const opt of line.options) commands.push(statement(db,`INSERT INTO order_item_option(id,item_id,option_id,name,option_price)
       SELECT ?,?,?,?,? WHERE ${created}`,crypto.randomUUID(),itemId,opt.id,opt.name,opt.extra_price,id,tag));
   }
+  commands.push(receiptInsert(db,id));
   await db.batch(commands);
   const stored=await statement(db,"SELECT signature,dining_type FROM orders WHERE id=?",id).first();
   check(stored,"판매 정보가 변경되었습니다. 장바구니를 확인해 주세요.",409,"CART_CHANGED");
@@ -357,11 +361,18 @@ async function adminRoute(db,env,path,request,body,ctx) {
     check(r.meta.changes===1,"메뉴가 변경되었습니다. 다시 확인해 주세요.",409,"MENU_CHANGED");return {ok:true};
   }
   match=path.match(/^\/api\/admin\/orders\/([a-f0-9]{32})\/cancel$/);
-  if(match && body)return cancelByAdmin(db,match[1],body);
+  if(match && body){
+    if(!await refundToss(db,env,actor,match[1],body))return cancelByAdmin(db,match[1],body);
+    return {order:toView(await statement(db,orderSelect+' WHERE o.id=? AND o.store_id=?',match[1],storeId(db)).first())};
+  }
+  match=path.match(/^\/api\/admin\/orders\/([a-f0-9]{32})\/refund-check$/);
+  if(match&&body){await refundToss(db,env,actor,match[1],body,true);return {order:toView(await statement(db,orderSelect+' WHERE o.id=? AND o.store_id=?',match[1],storeId(db)).first())};}
+  match=path.match(/^\/api\/admin\/orders\/([a-f0-9]{32})\/receipt-link$/);
+  if(match&&body)return receiptLink(db,match[1]);
   match=path.match(/^\/api\/admin\/orders\/([a-f0-9]{32})$/);
   if(match && body){
     check(Object.hasOwn(NEXT,body.expected),"변경할 수 없는 주문 상태입니다.",409);
-    const r=await statement(db,"UPDATE orders SET status=? WHERE id=? AND status=? AND cancelled_at IS NULL AND store_id=?",NEXT[body.expected],match[1],body.expected,storeId(db)).run();
+    const r=await statement(db,"UPDATE orders SET status=? WHERE id=? AND status=? AND cancelled_at IS NULL AND store_id=? AND NOT EXISTS(SELECT 1 FROM payment_refund r JOIN payment p ON p.id=r.payment_id WHERE p.order_id=orders.id AND r.status='PENDING')",NEXT[body.expected],match[1],body.expected,storeId(db)).run();
     check(r.meta.changes===1,"주문 상태가 변경되었습니다.",409,"ORDER_CHANGED");
     return {order:toView(await statement(db,orderSelect+" WHERE o.id=? AND o.store_id=?",match[1],storeId(db)).first())};
   }
@@ -403,11 +414,15 @@ async function dispatch(request,env,path,ctx) {
   }
   const store=await resolveStore(db,request);db=storeDb(db,store.id);
   if(path.startsWith("/api/admin/"))return adminRoute(db,env,path,request,body,ctx);
+  const receipt=path.match(/^\/api\/receipts\/([a-f0-9]{32})$/);
+  if(receipt&&body)return readReceipt(db,receipt[1],body);
   if(path==='/api/ads'&&!body)return adState(db,true);
   if(path==="/api/menu" && !body)return {store,menu:await catalog(db,true,true),categories:(await categoryState(db)).items,...paymentConfig(env),server_time:(await db.prepare("SELECT unixepoch('now')*1000 AS now").first()).now};
   const token=request.headers.get("X-Kiosk-Session");
   check(validKey(token),"고객 세션을 확인해 주세요.",401);
   const customer=await digest(token);
+  const receiptRequest=path.match(/^\/api\/orders\/([a-f0-9]{32})\/receipt-link$/);
+  if(receiptRequest&&body)return receiptLink(db,receiptRequest[1],customer);
   if(path==="/api/orders" && body)return createOrder(db,customer,body);
   const m=path.match(/^\/api\/orders\/([a-f0-9]{32})(\/attempts|\/cancel)?$/);
   if(m && m[2]==="/cancel" && body)return cancelUnpaid(db,customer,m[1]);

@@ -1,5 +1,6 @@
 import {check} from './problems.mjs';
 import {storeId} from './store-context.mjs';
+import {receiptInsert,saveApproval} from './receipts.mjs';
 const sql=(db,q,...args)=>db.prepare(q).bind(...args);
 const keyOK=(key,prefix)=>typeof key==='string'&&new RegExp('^'+prefix+'[A-Za-z0-9_-]{10,200}$').test(key);
 const matchingTestKeys=env=>keyOK(env.TOSS_CLIENT_KEY,'test_ck_')&&keyOK(env.TOSS_SECRET_KEY,'test_sk_');
@@ -58,11 +59,12 @@ async function compensate(db,env,p,owner,record){
  if(validRecord(value,p)&&value.status==='CANCELED'&&value.balanceAmount===0)await fail(db,p,owner,'테스트 결제가 취소되었습니다. 장바구니를 확인한 뒤 다시 주문해 주세요.');
  else await note(db,p.id,owner,'테스트 결제 취소 확인 중입니다. 결과 다시 확인을 눌러 주세요.');
 }
-async function accept(db,p,owner){
+async function accept(db,p,owner,record){
  const result=await db.batch([
   sql(db,`UPDATE payment SET status='SUCCESS' WHERE id=? AND status='PENDING' AND EXISTS(SELECT 1 FROM toss_checkout WHERE payment_id=? AND lease_owner=? AND cancel_requested=0)`,p.id,p.id,owner),
   sql(db,`UPDATE orders SET status='PAID',number=(SELECT coalesce(max(number),0)+1 FROM orders WHERE store_id=?) WHERE id=? AND status='PENDING_PAYMENT' AND cancelled_at IS NULL AND EXISTS(SELECT 1 FROM payment WHERE id=? AND status='SUCCESS')`,storeId(db),p.order_id,p.id),
-  sql(db,"UPDATE toss_checkout SET phase='DONE',last_error='',updated_at=? WHERE payment_id=? AND lease_owner=? AND EXISTS(SELECT 1 FROM payment WHERE id=? AND status='SUCCESS')",Date.now(),p.id,owner,p.id)
+  sql(db,"UPDATE toss_checkout SET phase='DONE',last_error='',updated_at=? WHERE payment_id=? AND lease_owner=? AND EXISTS(SELECT 1 FROM payment WHERE id=? AND status='SUCCESS')",Date.now(),p.id,owner,p.id),
+  receiptInsert(db,p.order_id,true),saveApproval(db,p.order_id,record)
  ]);return result[0].meta.changes===1;
 }
 export async function resolveToss(db,env,customer,id,body){
@@ -113,11 +115,11 @@ export async function resolveToss(db,env,customer,id,body){
   if(!validRecord(record,p)){await note(db,id,owner,'결제 정보가 주문과 일치하지 않습니다. 매장에 문의해 주세요.');return p.order_id;}
   if(['CANCELED','ABORTED','EXPIRED'].includes(record.status)){await fail(db,p,owner,'테스트 결제가 취소되었거나 승인되지 않았습니다.');return p.order_id;}
   if(record.status!=='DONE'||record.balanceAmount!==p.amount){await note(db,id,owner,'결제가 완료되지 않았습니다. 결과 다시 확인을 눌러 주세요.');return p.order_id;}
-  // Keep only the payment key needed for reconciliation; no cardholder/card data is saved.
+  // The receipt stores only allowlisted approval fields and masked card digits.
   await sql(db,'UPDATE toss_checkout SET payment_key=coalesce(payment_key,?) WHERE payment_id=? AND lease_owner=?',record.paymentKey,id,owner).run();
   p=await owned(db,id,customer);
   if(p.cancel_requested||p.cancelled_at){await compensate(db,env,p,owner,record);return p.order_id;}
-  try{if(!await accept(db,p,owner)){p=await owned(db,id,customer);if(p.cancel_requested&&p.status==='PENDING')await compensate(db,env,p,owner,record);}}
+  try{if(!await accept(db,p,owner,record)){p=await owned(db,id,customer);if(p.cancel_requested&&p.status==='PENDING')await compensate(db,env,p,owner,record);}}
   catch(error){
    if(/TOSS_SALE_CHANGED|STOCK_UNAVAILABLE/.test(String(error.message)+' '+String(error.cause?.message)))await compensate(db,env,p,owner,record);
    else await note(db,id,owner,'승인은 확인했지만 주문 저장을 다시 확인해야 합니다. 결과 다시 확인을 눌러 주세요.');

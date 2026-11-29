@@ -1,23 +1,23 @@
-import {franchiseView} from './franchise-ui.js?v=20261129-v116';
-import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261129-v116';
-import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261129-v116';
-import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261129-v116';
-import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261129-v116';
-import {hqSalesView} from './hq-sales-ui.js?v=20261129-v116';
-import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261129-v116';
-import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261129-v116';
-import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261129-v116';
-import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261129-v116';
-import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261129-v116';
-import {handleVariantButton} from "./group-editor.js?v=20261129-v116";
-import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261129-v116";
-import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261129-v116";
-import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261129-v116";
-import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261129-v116';
-import {adList,adEditor} from './advertising-ui.js?v=20261129-v116';
-import {diningName} from './welcome.js?v=20261129-v116';
-import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261129-v116';
-import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261129-v116";
+import {franchiseView} from './franchise-ui.js?v=20261130-v117-r2';
+import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v117-r2';
+import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v117-r2';
+import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v117-r2';
+import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v117-r2';
+import {hqSalesView} from './hq-sales-ui.js?v=20261130-v117-r2';
+import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v117-r2';
+import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v117-r2';
+import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v117-r2';
+import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v117-r2';
+import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v117-r2';
+import {handleVariantButton} from "./group-editor.js?v=20261130-v117-r2";
+import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v117-r2";
+import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v117-r2";
+import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v117-r2";
+import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v117-r2';
+import {adList,adEditor} from './advertising-ui.js?v=20261130-v117-r2';
+import {diningName} from './welcome.js?v=20261130-v117-r2';
+import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v117-r2';
+import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v117-r2";
 
 const tabs=document.querySelector('#tabs');
 const entryUrl=new URL(location.href);
@@ -125,21 +125,23 @@ function patchOrders() {
     if(row.dataset.record!==signature){
       row.innerHTML=`<button class="num-link" data-detail="${o.id}" aria-label="주문 ${o.number} 상세">${String(o.number).padStart(3,"0")}</button>
         <div><span class="dining-tag ${o.dining_type==='TAKEOUT'?'takeout':''}">${diningName(o.dining_type)}</span><strong>${escapeText(o.items[0].name)}${o.items.length>1?" 외 "+(o.items.length-1)+"종":""}</strong><small>${o.items.reduce((s,i)=>s+i.quantity,0)}개 · ${money(o.total)}</small></div>
-        <span class="status ${o.status.toLowerCase()}">${states[o.status]}</span>${nextLabels[o.status]?`<div class="order-actions"><button class="primary compact" data-next="${o.id}" data-status="${o.status}">${nextLabels[o.status]}</button>
+        <span class="status ${o.status.toLowerCase()}">${o.refund?.status==='PENDING'?'취소 확인 중':states[o.status]}</span>${nextLabels[o.status]?`<div class="order-actions"><button class="primary compact" data-next="${o.id}" data-status="${o.status}">${nextLabels[o.status]}</button>
         ${isStaff()?'':`<button class="danger-outline compact" data-cancel-order="${o.id}" aria-label="${String(o.number).padStart(3,'0')}번 주문 직권취소">직권취소</button>`}</div>`:"<span>—</span>"}`;
       row.dataset.record=signature;
     }
     if(host.children[index]!==row)host.insertBefore(row,host.children[index]??null);
     const pending=pendingOrders.has(o.id), button=row.querySelector("[data-next]");
     if(row.getAttribute("aria-busy")!==String(pending))row.setAttribute("aria-busy",String(pending));
-    if(button){button.disabled=pending;const label=pending?"처리 중…":nextLabels[o.status];if(button.textContent!==label)button.textContent=label;}
-    const cancelButton=row.querySelector('[data-cancel-order]');if(cancelButton)cancelButton.disabled=pending;
+    if(button){button.disabled=pending||o.refund?.status==='PENDING';const label=pending?"처리 중…":nextLabels[o.status];if(button.textContent!==label)button.textContent=label;}
+    const cancelButton=row.querySelector('[data-cancel-order]');if(cancelButton){cancelButton.disabled=pending;cancelButton.textContent=o.refund?.status==='PENDING'?'취소 결과 확인':'직권취소';cancelButton.setAttribute('aria-label',String(o.number).padStart(3,'0')+'번 주문 '+cancelButton.textContent);}
   });
   if(!rows.length&&!host.children.length)host.innerHTML='<div class="table-empty">표시할 주문이 없습니다.</div>';
   const detail=rows.find(o=>o.id===selected), target=document.querySelector("#order-detail");
   const html=detail?`<section class="panel order-detail"><h2>${String(detail.number).padStart(3,"0")}번 주문 상세</h2><p class="dining-summary">${diningName(detail.dining_type)} 주문</p>${itemsHtml(detail.items)}
     ${detail.status==='CANCELLED'?`<div class="error-note">관리자 직권취소 · ${escapeText(new Date(detail.cancelled_at.replace(' ','T')+'Z').toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))}<br>사유: ${escapeText(detail.cancel_reason||'—')}<br>${detail.restock_on_cancel===null?'이전 주문 · 재고 복원 선택 기록 없음':detail.restock_on_cancel?'차감했던 재고 복원':'재고 복원 안 함'}</div>`:''}
-    <div class="total"><span>${detail.status==='CANCELLED'?'모의 결제 취소 금액':'결제 금액'}</span><strong>${money(detail.total)}</strong></div></section>`:"";
+    ${detail.refund?.notice?`<p class="info-note">${escapeText(detail.refund.notice)}</p>`:''}
+    <div class="total"><span>${detail.status==='CANCELLED'?'테스트 결제 취소 금액':'결제 금액'}</span><strong>${money(detail.total)}</strong></div>
+    ${isStaff()?'':`<div class="actions"><button class="secondary" data-receipt="${detail.id}">결제 내역서 보기·인쇄</button>${detail.status==='COMPLETED'&&detail.payment?.mode==='toss_test'?`<button class="danger-outline" data-cancel-order="${detail.id}">${detail.refund?.status==='PENDING'?'취소 결과 확인':'테스트 결제 전액 취소'}</button>`:''}</div>`}</section>`:"";
   if(target.innerHTML!==html)target.innerHTML=html;
 }
 function render() {
@@ -147,7 +149,7 @@ function render() {
   const title=workspace==='hq'?'본사 관리':isStaff()?'직원 주문 관리':'매장 운영';
   document.title=title+' · 버거 키오스크';
   const brand=document.querySelector('.brand');brand.lastChild.textContent=title;
-  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261129-v116');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
+  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v117-r2');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
   document.querySelector('.header-link').hidden=workspace==='hq';
   if(workspace==='store'&&identity?.stores.find(s=>s.id===getStoreId())?.setup_required){
     tabs.innerHTML='<button class="logout" data-act="logout">로그아웃</button>';document.querySelector('.header-link').hidden=true;
@@ -165,7 +167,7 @@ function render() {
     if(workspace==='store')app.insertAdjacentHTML('afterbegin',storeBar(identity,getStoreId()));
     else if(['accounts','storeinfo'].includes(current))app.insertAdjacentHTML('afterbegin',hqStoreContext(identity,getStoreId(),current));
     app.insertAdjacentHTML('afterbegin',workspaceBar(identity,workspace,getStoreId(),current));
-    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261129-v116" data-kiosk-settings>이 기기 키오스크 설정</a></p>');
+    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v117-r2" data-kiosk-settings>이 기기 키오스크 설정</a></p>');
   }
   if(current==="orders")patchOrders();
   if(current==='promotions'&&promotionEdit)promotionPreview(app.querySelector('#promotion-editor'),menu);
@@ -214,15 +216,15 @@ async function refreshOrders() {
   orders=data.orders.map(o=>pendingOrders.has(o.id)?orders.find(previous=>previous.id===o.id)??o:o);
   if(current==="orders")patchOrders();
 }
-async function advanceOrder(id,expected,reason=null,restock=false) {
+async function advanceOrder(id,expected,reason=null,restock=false,recheck=false) {
   if(pendingOrders.has(id))return;
   const session=sessionEpoch;
   pendingOrders.add(id);orderEpoch++;patchOrders();notice();
   try{
-    const result=await api("/api/admin/orders/"+id+(reason===null?'':'/cancel'),{expected,...(reason===null?{}:{reason,restock})});
+    const result=await api("/api/admin/orders/"+id+(recheck?'/refund-check':reason===null?'':'/cancel'),{expected,...(reason===null?{}:{reason,restock})});
     if(session!==sessionEpoch)return;
     orders=orders.map(o=>o.id===id?result.order:o);
-    if(reason!==null)notice('주문을 직권취소했습니다. 취소 내역에서 확인할 수 있습니다.');
+    if(reason!==null||recheck)notice(result.order.status==='CANCELLED'?'주문을 취소했습니다. 매출과 선택한 재고 복원이 반영되었습니다.':result.order.refund?.notice||'취소 결과를 확인하고 있습니다. 취소 결과 확인을 눌러 주세요.');
     return true;
   }catch(error){
     if(session!==sessionEpoch)return;
@@ -231,11 +233,13 @@ async function advanceOrder(id,expected,reason=null,restock=false) {
   }finally{if(session===sessionEpoch){pendingOrders.delete(id);orderEpoch++;if(current==="orders")patchOrders();}}
 }
 function openCancel(id) {
-  const order=orders.find(o=>o.id===id);if(!order||!nextLabels[order.status]||pendingOrders.has(id))return;
-  if(order.payment?.mode!=='demo'){notice('PG 결제 주문은 환불 연동 후 취소할 수 있습니다.');return;}
+  const order=orders.find(o=>o.id===id);if(!order||pendingOrders.has(id))return;
+  if(order.refund?.status==='PENDING'){void advanceOrder(id,order.status,null,false,true);return;}
+  if(!nextLabels[order.status]&&!(order.status==='COMPLETED'&&order.payment?.mode==='toss_test'))return;
+  if(!['demo','toss_test'].includes(order.payment?.mode)){notice('지원하는 테스트 결제 주문만 취소할 수 있습니다.');return;}
   cancelDialog.innerHTML=`<form id="admin-cancel-form" class="dialog-body" data-order-id="${id}" data-expected="${order.status}">
     <h2 id="admin-cancel-title">${String(order.number).padStart(3,'0')}번 주문 직권취소</h2>
-    <p class="muted">${money(order.total)} 모의 결제 주문을 취소합니다. 취소 후에는 조리를 진행할 수 없습니다.</p>
+    <p class="muted">${money(order.total)} ${order.payment.mode==='toss_test'?'토스 테스트':'모의'} 결제를 전액 취소합니다. 실제 출금·환불은 없습니다. 취소 확인 중에는 조리 상태를 변경할 수 없습니다.</p>
     <label>취소 사유<textarea name="reason" required maxlength="200" rows="3" placeholder="예: 재료 소진으로 주문 제공 불가"></textarea></label>
     <label class="check-line"><input type="checkbox" name="restock" ${order.status==='PAID'?'checked':''}>이 주문에서 차감한 재고 복원</label>
     <p class="muted">${order.status==='PAID'?'조리 전 주문은 복원을 기본으로 선택합니다.':'조리한 음식은 다시 판매할 수 있는지 확인한 뒤 복원해 주세요.'} 실제 차감 이력이 있는 수량만 복원합니다.</p>
@@ -419,6 +423,7 @@ if(busy)return;
   }
   if(b.hasAttribute('data-category-remove')){const i=Number(b.dataset.categoryRemove);if(categoryDraft.length>1&&!menu.some(m=>m.category===categoryDraft[i]?.id)){categoryDraft.splice(i,1);render();}return;}
   if(b.hasAttribute('data-category-discard')){categoryDraft=structuredClone(categorySaved);render();return;}
+  if(b.dataset.receipt){act(()=>openReceipt(b.dataset.receipt,true));return;}
   if(b.dataset.cancelOrder){openCancel(b.dataset.cancelOrder);return;}
   if(b.hasAttribute('data-close-cancel')){cancelDialog.close();return;}
   if(b.dataset.toggleStock){
@@ -514,3 +519,4 @@ document.addEventListener('input',event=>{
 document.addEventListener('input',event=>{const form=event.target.closest('#promotion-editor');if(form)promotionPreview(form,menu);});
 
 for(const type of ['input','change'])document.addEventListener(type,event=>{const form=event.target.closest('#create-store,#store-profile');if(form)updateNamePreview(form);});
+import {openReceipt} from './receipt-link.js?v=20261130-v117-r2';

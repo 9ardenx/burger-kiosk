@@ -42,6 +42,12 @@ export const tossCheckouts=sqliteTable('toss_checkout',{
 export const sessions = sqliteTable("admin_session", {
   digest: text().primaryKey(), expires: integer().notNull(), auth_revision: integer().notNull().default(0)
 });
+export const orderReceipts=sqliteTable('order_receipt',{
+ order_id:text().primaryKey().references(()=>orders.id),access_token:text().notNull(),store_snapshot:text().notNull(),payment_snapshot:text(),historical:integer().notNull().default(0),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`)
+});
+export const paymentRefunds=sqliteTable('payment_refund',{
+ payment_id:text().primaryKey().references(()=>payments.id),status:text().notNull().default('PENDING'),request_key:text().notNull(),reason:text().notNull(),restock:integer().notNull(),requested_by:text().notNull(),expected_status:text().notNull(),amount:integer().notNull(),requested_at:text().notNull().default(sql`CURRENT_TIMESTAMP`),confirmed_at:text(),lease_owner:text(),lease_until:integer().notNull().default(0),last_error:text().notNull().default('')
+});
 
 export const menuDisplayOrder = sqliteTable("menu_display_order", {
   id: integer().primaryKey(), menu_ids: text().notNull().default("[]"),

@@ -1,9 +1,9 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261129-v116';
-import {evaluateGroups} from "./choice-rules.js?v=20261129-v116";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261129-v116";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261129-v116";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261129-v116';
-import {buildAdSlides} from './ad-slides.js?v=20261129-v116';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261130-v117-r2';
+import {evaluateGroups} from "./choice-rules.js?v=20261130-v117-r2";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261130-v117-r2";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261130-v117-r2";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261130-v117-r2';
+import {buildAdSlides} from './ad-slides.js?v=20261130-v117-r2';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
@@ -201,10 +201,10 @@ function resultView() {
   if(state.page==='cancelled')return `<div class="narrow"><div class="heading"><h1>주문이 취소되었습니다</h1></div><section class="panel receipt">
     <p class="error-note">매장에서 ${String(order.number).padStart(3,'0')}번 주문을 취소했습니다.</p>
     <p>취소 사유: ${escapeText(order.cancel_reason||'매장 요청')}</p><p class="dining-summary">${diningName(order.dining_type)} 주문</p>${itemsHtml(order.items)}
-    <div class="total"><span>모의 결제 취소 금액</span><strong>${money(order.total)}</strong></div>${button('reset','메뉴 다시 선택')}</section></div>`;
+    <div class="total"><span>테스트 결제 취소 금액</span><strong>${money(order.total)}</strong></div>${button('receipt','결제 내역서 보기',false)}${button('reset','메뉴 다시 선택')}</section></div>`;
   if (state.page==="done") return `<div class="narrow"><div class="heading"><h1>주문이 접수되었습니다</h1></div><div class="panel receipt">
     <div class="pickup"><span>${diningName(order.dining_type)} · 주문번호</span><strong>${String(order.number).padStart(3,"0")}</strong></div><p>수령 시 주문번호를 확인해 주세요.</p>
-    ${paymentNote()}${itemsHtml(order.items)}<div class="total"><span>결제 금액</span><strong>${money(order.total)}</strong></div>${button("reset","처음으로")}</div></div>`;
+    ${paymentNote()}${itemsHtml(order.items)}<div class="total"><span>결제 금액</span><strong>${money(order.total)}</strong></div><div class="actions">${button('receipt','결제 내역서 보기',false)}${button("reset","처음으로")}</div></div>`;
   const failed = state.page==="failed";
   return `<div class="narrow"><div class="heading"><h1>${failed?"결제를 다시 시도해 주세요":"결제 결과 확인"}</h1></div><section class="panel">
     <p class="${failed?"error-note":"info-note"}">${failed?"승인이 거절되었거나 결제창이 닫혔습니다. 같은 주문으로 다시 결제할 수 있습니다.":
@@ -264,7 +264,7 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261129-v116');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261130-v117-r2');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,
@@ -321,6 +321,7 @@ document.addEventListener("click",event=>{
     if(action==="edit"){await leaveCheckout();await loadMenu();syncPrices();go("cart");return;}
     if(action==="retry"){state.attemptKey=null;save();return pay();}
     if(action==="pay") return pay();
+    if(action==='receipt'&&order?.number!=null)return openReceipt(order.id);
     if(action==="resume") return resume();
     if(action==="cancel-payment"){state.callback=null;applyOrder(await api("/api/payments/"+order.payment.id,{cancel:true}));return;}
     if(action==="reload") return boot();
@@ -402,3 +403,4 @@ setInterval(()=>{
 },250);
 document.addEventListener('visibilitychange',resetAdClock);
 reducedMotion.addEventListener('change',event=>{if(event.matches){adPaused=true;resetAdClock();const b=document.querySelector('[data-action=ad-pause]');if(b){b.setAttribute('aria-label','광고 자동 재생');b.setAttribute('aria-pressed','true');}if(adAnimation)paintAd();}});
+import {openReceipt} from './receipt-link.js?v=20261130-v117-r2';
