@@ -1,5 +1,5 @@
-import {escapeText as esc,money} from './common.js?v=20261130-v117-r2';
-import {diningName} from './welcome.js?v=20261130-v117-r2';
+import {escapeText as esc,money} from './common.js?v=20261130-v118';
+import {diningName} from './welcome.js?v=20261130-v118';
 
 export function periodPreset(days=7) {
   const now=Date.now()+9*3600000,to=new Date(now).toISOString().slice(0,10);

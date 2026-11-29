@@ -1,26 +1,33 @@
-import {franchiseView} from './franchise-ui.js?v=20261130-v117-r2';
-import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v117-r2';
-import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v117-r2';
-import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v117-r2';
-import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v117-r2';
-import {hqSalesView} from './hq-sales-ui.js?v=20261130-v117-r2';
-import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v117-r2';
-import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v117-r2';
-import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v117-r2';
-import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v117-r2';
-import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v117-r2';
-import {handleVariantButton} from "./group-editor.js?v=20261130-v117-r2";
-import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v117-r2";
-import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v117-r2";
-import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v117-r2";
-import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v117-r2';
-import {adList,adEditor} from './advertising-ui.js?v=20261130-v117-r2';
-import {diningName} from './welcome.js?v=20261130-v117-r2';
-import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v117-r2';
-import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v117-r2";
+import {franchiseView} from './franchise-ui.js?v=20261130-v118';
+import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v118';
+import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v118';
+import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v118';
+import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v118';
+import {hqSalesView} from './hq-sales-ui.js?v=20261130-v118';
+import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v118';
+import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v118';
+import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v118';
+import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v118';
+import {readDeviceStore,deviceRole,DEVICE_STORE_KEY} from './device-store.js?v=20261130-v118';
+import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v118';
+import {handleVariantButton} from "./group-editor.js?v=20261130-v118";
+import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v118";
+import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v118";
+import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v118";
+import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v118';
+import {adList,adEditor} from './advertising-ui.js?v=20261130-v118';
+import {diningName} from './welcome.js?v=20261130-v118';
+import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v118';
+import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v118";
 
 const tabs=document.querySelector('#tabs');
 const entryUrl=new URL(location.href);
+const initialDevice=readDeviceStore();
+if(deviceRole(initialDevice)==='admin'&&!entryUrl.searchParams.has('store')){
+  entryUrl.searchParams.set('store',String(initialDevice.storeId));entryUrl.searchParams.set('workspace','store');history.replaceState(null,'',entryUrl);
+  for(const link of document.querySelectorAll('.mast a[href]')){const u=new URL(link.href);u.searchParams.set('store',String(initialDevice.storeId));link.href=u.href;}
+}
+window.addEventListener('storage',event=>{if((event.key===DEVICE_STORE_KEY||event.key===null)&&JSON.stringify(readDeviceStore())!==JSON.stringify(initialDevice)){beginLogout();stopNotifications();app.innerHTML='기기 설정이 변경되었습니다.';location.replace('./?v=20261130-v118');}});
 if(entryUrl.searchParams.has('unlock')){const token=beginLogout();void logoutNotifications(token);entryUrl.searchParams.delete('unlock');history.replaceState(null,'',entryUrl);}
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 let authSettings={enabled:false,legacy_enabled:true},identity=null,memberRecords={members:[],invitations:[]},franchises={stores:[]};
@@ -149,7 +156,7 @@ function render() {
   const title=workspace==='hq'?'본사 관리':isStaff()?'직원 주문 관리':'매장 운영';
   document.title=title+' · 버거 키오스크';
   const brand=document.querySelector('.brand');brand.lastChild.textContent=title;
-  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v117-r2');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
+  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v118');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
   document.querySelector('.header-link').hidden=workspace==='hq';
   if(workspace==='store'&&identity?.stores.find(s=>s.id===getStoreId())?.setup_required){
     tabs.innerHTML='<button class="logout" data-act="logout">로그아웃</button>';document.querySelector('.header-link').hidden=true;
@@ -167,7 +174,7 @@ function render() {
     if(workspace==='store')app.insertAdjacentHTML('afterbegin',storeBar(identity,getStoreId()));
     else if(['accounts','storeinfo'].includes(current))app.insertAdjacentHTML('afterbegin',hqStoreContext(identity,getStoreId(),current));
     app.insertAdjacentHTML('afterbegin',workspaceBar(identity,workspace,getStoreId(),current));
-    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v117-r2" data-kiosk-settings>이 기기 키오스크 설정</a></p>');
+    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v118" data-kiosk-settings>이 기기 매장·용도 설정</a></p>');
   }
   if(current==="orders")patchOrders();
   if(current==='promotions'&&promotionEdit)promotionPreview(app.querySelector('#promotion-editor'),menu);
@@ -180,6 +187,10 @@ async function refresh() {
     if(!identity.stores.length&&identity.platform_role!=='HQ'){login();throw new Error('연결된 매장이 없습니다. 점주에게 계정 등록을 요청해 주세요.');}
   }
   if(identity){
+    if(freshLogin&&entryUrl.searchParams.get('workspace')==='store'&&deviceRole(initialDevice)==='admin'&&initialDevice.storeId===getStoreId()){
+      if(!identity.stores.some(s=>s.id===getStoreId())){login();throw new Error('설정된 매장의 권한이 없습니다. 기기 설정에서 연결 매장을 변경해 주세요.');}
+      freshLogin=false;workspace='store';
+    }
     const notificationLink=/^\d+$/.test(new URL(location.href).searchParams.get('notification')??'')&&identity.stores.some(s=>s.id===getStoreId());
     if(freshLogin&&notificationLink){workspace='store';current='orders';}
     const route=workspaceRoute(identity,{workspace,tab:current,storeId:getStoreId(),freshLogin:freshLogin&&!notificationLink});freshLogin=false;workspace=route.workspace;current=route.tab;
@@ -519,4 +530,4 @@ document.addEventListener('input',event=>{
 document.addEventListener('input',event=>{const form=event.target.closest('#promotion-editor');if(form)promotionPreview(form,menu);});
 
 for(const type of ['input','change'])document.addEventListener(type,event=>{const form=event.target.closest('#create-store,#store-profile');if(form)updateNamePreview(form);});
-import {openReceipt} from './receipt-link.js?v=20261130-v117-r2';
+import {openReceipt} from './receipt-link.js?v=20261130-v118';
