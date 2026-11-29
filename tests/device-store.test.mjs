@@ -22,5 +22,5 @@ test('corrupt and future-version bindings never fall back to a default store',()
 });
 test('setup offers owners and headquarters only, never legacy or staff accounts',()=>{
  const stores=[{id:1,role:'OWNER'},{id:2,role:'STAFF'}];assert.deepEqual(m.setupStores({platform_role:'USER',stores}).map(s=>s.id),[1]);
- assert.equal(m.setupStores({platform_role:'HQ',stores}).length,2);assert.equal(m.setupStores({legacy:true,stores}).length,0);
+ assert.equal(m.setupStores({platform_role:'HQ',stores}).length,0);assert.deepEqual(m.setupStores({platform_role:'HQ',stores:[{id:1,role:'HQ',membership_role:'OWNER'},{id:2,role:'HQ'}]}).map(s=>s.id),[1]);assert.equal(m.setupStores({legacy:true,stores}).length,0);
 });

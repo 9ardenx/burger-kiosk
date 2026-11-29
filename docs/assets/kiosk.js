@@ -1,9 +1,9 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261128-v115';
-import {evaluateGroups} from "./choice-rules.js?v=20261128-v115";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261128-v115";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261128-v115";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261128-v115';
-import {buildAdSlides} from './ad-slides.js?v=20261128-v115';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261129-v116';
+import {evaluateGroups} from "./choice-rules.js?v=20261129-v116";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261129-v116";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261129-v116";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261129-v116';
+import {buildAdSlides} from './ad-slides.js?v=20261129-v116';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
@@ -264,7 +264,7 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261128-v115');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261129-v116');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,

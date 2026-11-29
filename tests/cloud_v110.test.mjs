@@ -28,9 +28,10 @@ test('v1.10 simultaneous same-area opening reserves suffixes and retries preserv
 test('v1.10 deferred owner address onboarding, collision, revision, and role isolation',async t=>{
  const f=await tenantFixture(t),first=await open(f),branch=await open(f,opening({address:'',address_pending:true})),token=f.identity('shop','shop@example.test');
  assert.equal(branch.name,'가입대기점');
+ const invitation=f.sqlite.prepare('SELECT id FROM store_invitation WHERE store_id=?').get(branch.id);assert.equal((await f.callTenant(token,branch.id,'/api/account/accept-invitation',{id:invitation.id})).status,200);
  const info=(await f.callTenant(token,branch.id,'/api/account')).data;assert.equal(info.stores.find(s=>s.id===branch.id).address_pending,1);
  const before=JSON.stringify(f.sqlite.prepare('SELECT * FROM menu ORDER BY id').all());
- const change={...address,revision:0};
+ const change={...address,revision:0,business_name:'임시 상호',business_number:'1234567890',business_owner:'검증용',business_phone:'0212345678'};
  const r=await f.callTenant(token,branch.id,'/api/admin/store-profile',change);assert.equal(r.status,200);assert.equal(r.data.store.name,'용인모현2점');assert.equal(r.data.store.address_pending,0);
  assert.equal((await f.callTenant(token,branch.id,'/api/admin/store-profile',change)).status,409);
  assert.equal((await f.callTenant(token,1,'/api/admin/store-profile',change)).status,403);

@@ -12,5 +12,6 @@ data/
 ~$*
 # Isolated checkout used by the cloud publishing toolchain
 /sites/
+/.wrangler/
 # Allow a previously launched local server to keep serving its old files.
 /kiosk/static/

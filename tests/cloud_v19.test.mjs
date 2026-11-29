@@ -30,6 +30,7 @@ test('v1.9 copies complete catalog and advertising with new IDs, preserves sourc
 
 test('v1.9 invited franchise owner gets all own-store operations without HQ or cross-store access',async t=>{
  const f=await tenantFixture(t),c=f.callTenant,branch=await create(f),token=f.identity('franchise-owner','franchise@example.test');
+ const invitation=f.sqlite.prepare('SELECT id FROM store_invitation WHERE store_id=?').get(branch.id);assert.equal((await c(token,branch.id,'/api/account/accept-invitation',{id:invitation.id})).status,200);
  const info=await c(token,branch.id,'/api/account');assert.equal(info.status,200);assert.deepEqual(info.data.stores.map(s=>[s.id,s.role]),[[branch.id,'OWNER']]);
  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
  for(const path of ['menu','orders','inventory','categories','ads','promotions','accounts',`sales?from=${today}&to=${today}`])assert.equal((await c(token,branch.id,'/api/admin/'+path)).status,200,path);

@@ -8,6 +8,7 @@ export async function setup(t) {
   for(const file of ['schema.sql','catalog-migration.sql','choices-migration.sql','v12-migration.sql','admin-cancel-migration.sql','v14-migration.sql','v15-migration.sql','v16-migration.sql','inventory-triggers.sql','v17-migration.sql','v18-migration.sql','v19-migration.sql','v110-migration.sql','v111-migration.sql','v113-migration.sql','notification-triggers.sql','promotion-pricing.sql'])
     sqlite.exec(readFileSync(new URL('../cloud/'+file,import.meta.url),'utf8'));
   for(const file of ['v115-migration.sql','toss-triggers.sql'])sqlite.exec(readFileSync(new URL('../cloud/'+file,import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../cloud/v116-migration.sql',import.meta.url),'utf8'));
   const DB={prepare(sql){
     const make=args=>({sql,bind:(...values)=>make(values),
       async all(){return {results:sqlite.prepare(sql).all(...args),meta:{changes:0}};},
@@ -18,7 +19,7 @@ export async function setup(t) {
     });return make([]);
   },async batch(commands){sqlite.exec('BEGIN');try{const result=commands.map(c=>c.execute());sqlite.exec('COMMIT');return result;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
   const images=new Map(),BUCKET={async put(key,bytes){images.set(key,new Uint8Array(bytes));},async get(key){return images.has(key)?{body:images.get(key)}:null;}};
-  const password='isolated-test-password', env={DB,BUCKET,KIOSK_ADMIN_HASH:createHash('sha256').update(password).digest('hex')};
+  const password='isolated-test-password', env={DB,BUCKET,KIOSK_ADMIN_HASH:createHash('sha256').update(password).digest('hex'),INVITATION_FETCH:async()=>Response.json({email:'test-only'})};
   let bearer='';
   async function call(path,body,customer='test-customer-session-0001',admin=true,store=1,override){
     const headers={'X-Kiosk-Session':customer,'X-Kiosk-Store':String(store)};

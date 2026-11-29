@@ -27,15 +27,15 @@ export function bearer(request){return (request.headers.get('Authorization')??''
 async function accountIdentity(db,env,request){
  const identity=await verifyIdentity(env,bearer(request));
  let account=await stmt(db,'SELECT * FROM staff_account WHERE uid=?',identity.uid).first();
- const pending=await stmt(db,'SELECT id FROM store_invitation WHERE email=? AND revoked=0 AND accepted_uid IS NULL AND expires>?',identity.email,Date.now()).first();
+ const pending=await stmt(db,"SELECT id FROM store_invitation WHERE flow='legacy' AND email=? AND revoked=0 AND accepted_uid IS NULL AND expires>?",identity.email,Date.now()).first();
  check(account||pending,'연결된 매장이 없습니다. 점주 또는 본사에 계정 등록을 요청해 주세요.',403,'NO_MEMBERSHIP');
  check(!account||account.enabled===1,'사용이 중지된 계정입니다.',403,'ACCOUNT_DISABLED');
  await db.batch([
   stmt(db,'INSERT OR IGNORE INTO staff_account(uid,email) VALUES(?,?)',identity.uid,identity.email),
   stmt(db,'UPDATE staff_account SET email=? WHERE uid=?',identity.email,identity.uid),
   stmt(db,`INSERT OR IGNORE INTO store_member(store_id,uid,role)
-   SELECT store_id,?,role FROM store_invitation WHERE email=? AND revoked=0 AND accepted_uid IS NULL AND expires>? ORDER BY created_at`,identity.uid,identity.email,Date.now()),
-  stmt(db,'UPDATE store_invitation SET accepted_uid=? WHERE email=? AND revoked=0 AND accepted_uid IS NULL AND expires>?',identity.uid,identity.email,Date.now())
+   SELECT store_id,?,role FROM store_invitation WHERE flow='legacy' AND email=? AND revoked=0 AND accepted_uid IS NULL AND expires>? ORDER BY created_at`,identity.uid,identity.email,Date.now()),
+  stmt(db,"UPDATE store_invitation SET accepted_uid=? WHERE flow='legacy' AND email=? AND revoked=0 AND accepted_uid IS NULL AND expires>?",identity.uid,identity.email,Date.now())
  ]);
  account=await stmt(db,'SELECT * FROM staff_account WHERE uid=?',identity.uid).first();return {...account,legacy:false};
 }
@@ -46,8 +46,8 @@ export async function principal(db,env,request){
 }
 export async function accountInfo(db,actor){
  const stores=actor.legacy?{results:[{id:1,name:(await db.prepare('SELECT name FROM store WHERE id=1').first()).name,role:'OWNER'}]}:
-  actor.platform_role==='HQ'?await stmt(db,"SELECT s.id,s.name,s.address_pending,'HQ' AS role,m.role AS membership_role FROM store s LEFT JOIN store_member m ON m.store_id=s.id AND m.uid=? AND m.enabled=1 WHERE s.enabled=1 ORDER BY s.id",actor.uid).all():
-  await stmt(db,`SELECT s.id,s.name,s.address_pending,m.role FROM store s JOIN store_member m ON m.store_id=s.id WHERE m.uid=? AND m.enabled=1 AND s.enabled=1 ORDER BY s.id`,actor.uid).all();
+  actor.platform_role==='HQ'?await stmt(db,"SELECT s.id,s.name,s.address_pending,'HQ' AS role,m.role AS membership_role,coalesce(m.setup_required,0) AS setup_required FROM store s LEFT JOIN store_member m ON m.store_id=s.id AND m.uid=? AND m.enabled=1 WHERE s.enabled=1 ORDER BY s.id",actor.uid).all():
+  await stmt(db,`SELECT s.id,s.name,s.address_pending,m.role,m.setup_required FROM store s JOIN store_member m ON m.store_id=s.id WHERE m.uid=? AND m.enabled=1 AND s.enabled=1 ORDER BY s.id`,actor.uid).all();
  return {uid:actor.uid,email:actor.email??null,legacy:actor.legacy,platform_role:actor.platform_role,stores:stores.results};
 }
 export async function authorizeStore(db,actor){
@@ -74,7 +74,7 @@ export async function claimAccount(db,env,request,body){
 export async function listMembers(db){
  const [members,invitations]=await db.batch([
   stmt(db,`SELECT a.uid,a.email,m.role,m.enabled,m.revision FROM store_member m JOIN staff_account a ON a.uid=m.uid WHERE m.store_id=? ORDER BY a.email`,storeId(db)),
-  stmt(db,`SELECT id,email,role,expires FROM store_invitation WHERE store_id=? AND accepted_uid IS NULL AND revoked=0 AND expires>? ORDER BY created_at`,storeId(db),Date.now())
+  stmt(db,`SELECT id,email,role,expires,flow,mail_status,mail_sent_at,mail_attempted_at,mail_error FROM store_invitation WHERE store_id=? AND accepted_uid IS NULL AND revoked=0 AND expires>? ORDER BY created_at`,storeId(db),Date.now())
  ]);return {members:members.results,invitations:invitations.results};
 }
 export async function inviteMember(db,actor,body){
@@ -84,9 +84,9 @@ export async function inviteMember(db,actor,body){
  const id=crypto.randomUUID(),expires=Date.now()+7*86400000;
  await db.batch([
   stmt(db,'UPDATE store_invitation SET revoked=1 WHERE store_id=? AND email=? AND accepted_uid IS NULL',storeId(db),address),
-  stmt(db,'INSERT INTO store_invitation(id,store_id,email,role,created_by,expires) VALUES(?,?,?,?,?,?)',id,storeId(db),address,body.role,actor.uid,expires),
+  stmt(db,"INSERT INTO store_invitation(id,store_id,email,role,created_by,expires,flow) VALUES(?,?,?,?,?,?,'email_link')",id,storeId(db),address,body.role,actor.uid,expires),
   stmt(db,"INSERT INTO account_audit(store_id,actor,action,target) VALUES(?,?,'INVITE',?)",storeId(db),actor.uid,address)
- ]);return {ok:true};
+ ]);return {ok:true,invitation_id:id};
 }
 export async function changeMember(db,actor,body){
  check(typeof body.uid==='string'&&['OWNER','STAFF'].includes(body.role)&&typeof body.enabled==='boolean'&&Number.isSafeInteger(body.revision),'계정과 권한을 확인해 주세요.');

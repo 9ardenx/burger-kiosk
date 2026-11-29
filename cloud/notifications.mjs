@@ -7,12 +7,12 @@ const hash=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',
 const ready=env=>Boolean(env.WEB_PUSH_PUBLIC_KEY&&env.WEB_PUSH_PRIVATE_KEY);
 const active=`p.enabled=1 AND p.expires>unixepoch()*1000 AND a.enabled=1 AND s.enabled=1
  AND (a.platform_role='HQ' OR EXISTS(SELECT 1 FROM store_member m WHERE m.uid=p.uid AND m.store_id=p.store_id AND m.enabled=1))`;
-async function sendPush(env,d,message){
+export async function sendPush(env,d,message){
  check(validPushEndpoint(d.endpoint),'알림 주소를 확인해 주세요.');
  const payload=await buildPushPayload({data:JSON.stringify(message),options:{ttl:120,urgency:'high',topic:'order-'+message.event_id}},
   {endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth}},
   {subject:'https://9ardenx.github.io/burger-kiosk/',publicKey:env.WEB_PUSH_PUBLIC_KEY,privateKey:env.WEB_PUSH_PRIVATE_KEY});
- return (env.PUSH_FETCH??fetch)(d.endpoint,{...payload,redirect:'error',signal:AbortSignal.timeout(5000)});
+ return (env.PUSH_FETCH??fetch)(d.endpoint,{...payload,redirect:'manual',signal:AbortSignal.timeout(5000)});
 }
 export function validPushEndpoint(value){
  try{const u=new URL(value);return value.length<=2048&&u.protocol==='https:'&&!u.username&&!u.password&&!u.hash&&(!u.port||u.port==='443')&&(

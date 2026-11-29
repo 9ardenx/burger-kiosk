@@ -62,7 +62,8 @@ test('v1.8 provider rejection, tampering, expiry, revocation, wrong project and 
 test('v1.8 explicit invitation binds a verified identity; expired/revoked invitations never grant a store',async t=>{
  const f=await tenantFixture(t),call=f.callTenant,newToken=f.identity('new-person','new@example.test');
  assert.equal((await call(newToken,2,'/api/account')).status,403);
- await call(f.b,2,'/api/admin/accounts/invite',{email:'new@example.test',role:'STAFF'});
+ const invited=await call(f.b,2,'/api/admin/accounts/invite',{email:'new@example.test',role:'STAFF'});
+ assert.equal((await call(newToken,2,'/api/account/accept-invitation',{id:invited.data.invitation_id})).status,200);
  assert.deepEqual((await call(newToken,1,'/api/account')).data.stores.map(s=>s.id),[2]);assert.equal((await call(newToken,1,'/api/admin/orders')).status,403);
  for(const [address,expire] of [['revoked@example.test',false],['expired@example.test',true]]){
   await call(f.b,2,'/api/admin/accounts/invite',{email:address,role:'STAFF'});

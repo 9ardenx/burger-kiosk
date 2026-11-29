@@ -5,7 +5,7 @@ export function pushFixture(f){
  const devices=new Map(),sent=[],responses=[];
  const device=(provider='fcm.googleapis.com/fcm/send')=>{const ecdh=createECDH('prime256v1');ecdh.generateKeys();const auth=randomBytes(16);const subscription={endpoint:'https://'+provider+'/'+randomUUID(),keys:{p256dh:ecdh.getPublicKey().toString('base64url'),auth:auth.toString('base64url')}};devices.set(subscription.endpoint,{ecdh,auth});return subscription;};
  f.env.PUSH_FETCH=async(endpoint,request)=>{
-  assert.equal(request.redirect,'error');assert.ok(request.signal);assert.equal(request.headers['content-encoding'],'aes128gcm');
+  assert.equal(request.redirect,'manual');assert.ok(request.signal);assert.equal(request.headers['content-encoding'],'aes128gcm');
   const {ecdh,auth}=devices.get(endpoint),data=Buffer.from(request.body),salt=data.subarray(0,16),length=data[20],server=data.subarray(21,21+length),encrypted=data.subarray(21+length);
   assert.equal(data.readUInt32BE(16),4096);assert.equal(length,65);
   const shared=ecdh.computeSecret(server),ikm=hkdfSync('sha256',shared,auth,Buffer.concat([Buffer.from('WebPush: info\0'),ecdh.getPublicKey(),server]),32);

@@ -5,7 +5,7 @@ export function tossFixture(f){
  const records=new Map(),calls=[];let hook;
  f.env.TOSS_FETCH=async(url,request)=>{
   const route=decodeURIComponent(url.split('/v1/payments/')[1]),body=request.body?JSON.parse(request.body):null;
-  assert.equal(request.headers.Authorization,'Basic '+btoa(f.env.TOSS_SECRET_KEY+':'));assert.equal(request.redirect,'error');
+  assert.equal(request.headers.Authorization,'Basic '+btoa(f.env.TOSS_SECRET_KEY+':'));assert.equal(request.redirect,'manual');
   calls.push({route,body,idempotency:request.headers['Idempotency-Key']});
   const intercepted=await hook?.(route,body);if(intercepted)return intercepted;
   if(route==='confirm'){let value=records.get(body.paymentKey);if(!value){value={paymentKey:body.paymentKey,orderId:body.orderId,totalAmount:body.amount,balanceAmount:body.amount,currency:'KRW',status:'DONE'};records.set(body.paymentKey,value);}return Response.json(value);}

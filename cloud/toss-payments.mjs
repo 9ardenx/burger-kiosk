@@ -31,13 +31,17 @@ async function owned(db,id,customer){
  const row=await sql(db,`SELECT p.*,t.payment_key,t.phase,t.confirm_started,t.cancel_requested,t.lease_owner,t.lease_until,o.cancelled_at FROM payment p JOIN toss_checkout t ON t.payment_id=p.id JOIN orders o ON o.id=p.order_id WHERE p.id=? AND p.mode='toss_test' AND o.customer=? AND o.store_id=?`,id,customer,storeId(db)).first();
  check(row,'결제 정보를 찾을 수 없습니다.',404);return row;
 }
-async function gateway(env,route,body,idempotency){
+export async function requestToss(env,route,body,idempotency){
  requireTestKeys(env);
  try{
-  const response=await (env.TOSS_FETCH??fetch)('https://api.tosspayments.com/v1/payments/'+route,{method:body?'POST':'GET',headers:{Authorization:'Basic '+btoa(env.TOSS_SECRET_KEY+':'),'Content-Type':'application/json',...(idempotency?{'Idempotency-Key':idempotency}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(10000)});
+  // Workers supports manual/follow, but rejects redirect:'error' before sending.
+  // Never follow a redirect carrying the secret Authorization header.
+  const response=await (env.TOSS_FETCH??fetch)('https://api.tosspayments.com/v1/payments/'+route,{method:body?'POST':'GET',headers:{Authorization:'Basic '+btoa(env.TOSS_SECRET_KEY+':'),'Content-Type':'application/json',...(idempotency?{'Idempotency-Key':idempotency}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'manual',signal:AbortSignal.timeout(10000)});
+  if(response.status>=300&&response.status<400)return {status:response.status,body:{code:'UNEXPECTED_REDIRECT'}};
   return {status:response.status,body:await response.json()};
  }catch{return {status:0,body:{}};}
 }
+const gateway=requestToss;
 function validRecord(record,p){return record&&record.orderId===p.id&&record.currency==='KRW'&&record.totalAmount===p.amount&&typeof record.paymentKey==='string'&&record.paymentKey.length<=200&&(!p.payment_key||record.paymentKey===p.payment_key);}
 async function note(db,id,owner,message){await sql(db,'UPDATE toss_checkout SET last_error=?,updated_at=? WHERE payment_id=? AND lease_owner=?',message,Date.now(),id,owner).run();}
 async function fail(db,p,owner,message){

@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 async function main(){
- const out='data/qa/v1.15',errors=[];let cleanup,base;
+ const out=process.env.KIOSK_QA_DIR||'data/qa/v1.15',errors=[];let cleanup,base;
  const {tenantFixture}=await import('./tenant-fixture.mjs'),{tossFixture}=await import('./toss-fixture.mjs'),{handleKiosk}=await import('../cloud/api.mjs');
  const f=await tenantFixture({after(fn){cleanup=fn;}}),pg=tossFixture(f);
  const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,base);if(u.pathname.startsWith('/api/')){let chunks=[];for await(const b of req)chunks.push(b);const r=await handleKiosk(new Request(u,{method:req.method,headers:req.headers,...(req.method==='GET'?{}:{body:Buffer.concat(chunks)})}),f.env);res.writeHead(r.status,Object.fromEntries(r.headers));return res.end(Buffer.from(await r.arrayBuffer()));}const file=u.pathname==='/'?'index.html':u.pathname.slice(1);let content=fs.readFileSync(path.join('docs',file));if(file==='assets/backend.js')content=content.toString().replace('https://burger-kiosk-9ardenx-api.epicowl12.chatgpt.site',base);res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html');res.end(content);}catch{res.writeHead(404).end();}});

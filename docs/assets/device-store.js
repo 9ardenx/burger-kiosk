@@ -13,4 +13,5 @@ export function writeDeviceStore(store,storage){
 }
 export function removeDeviceStore(storage=localStorage){storage.removeItem(DEVICE_STORE_KEY);if(storage.getItem(DEVICE_STORE_KEY)!==null)throw new Error('기기 연결을 해제하지 못했습니다. 다시 시도해 주세요.');}
 export function customerStore(binding,url){if(binding)return binding.storeId;const id=new URL(url).searchParams.get('store');return validStoreId(id)?Number(id):null;}
-export function setupStores(account){return account?.legacy?[]:(account?.stores??[]).filter(s=>account.platform_role==='HQ'||s.role==='OWNER');}
+export function portalStores(account){return account?.legacy?[]:(account?.stores??[]).filter(s=>account.platform_role==='HQ'?s.membership_role==='OWNER':['OWNER','STAFF'].includes(s.role));}
+export function setupStores(account){return portalStores(account).filter(s=>(s.role==='OWNER'||s.membership_role==='OWNER')&&!s.setup_required);}

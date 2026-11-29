@@ -79,7 +79,8 @@ export const inventoryMovement = sqliteTable('inventory_movement', {
 export const stores = sqliteTable('store', {
  id:integer().primaryKey({autoIncrement:true}),name:text().notNull(),enabled:integer().notNull().default(1),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`),
  opening_key:text(),opening_signature:text(),opening_tag:text(),template_store_id:integer(),
- address:text(),address_detail:text(),locality:text(),address_pending:integer().notNull().default(0),profile_revision:integer().notNull().default(0)
+ address:text(),address_detail:text(),locality:text(),address_pending:integer().notNull().default(0),profile_revision:integer().notNull().default(0),
+ business_name:text(),business_number:text(),business_owner:text(),business_phone:text(),business_completed_at:text(),profile_write_tag:text()
 },t=>[uniqueIndex('store_opening_key_unique').on(t.opening_key)]);
 export const menuIdentity=sqliteTable('menu_identity',{
  menu_id:integer().primaryKey().references(()=>menus.id),product_code:text().notNull()
@@ -88,10 +89,11 @@ export const staffAccounts = sqliteTable('staff_account', {
  uid:text().primaryKey(),email:text().notNull(),platform_role:text().notNull().default('USER'),enabled:integer().notNull().default(1),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`)
 },t=>[check('account_role',sql`${t.platform_role} IN ('USER','HQ')`)]);
 export const storeMembers = sqliteTable('store_member', {
- store_id:integer().notNull().references(()=>stores.id),uid:text().notNull().references(()=>staffAccounts.uid),role:text().notNull(),enabled:integer().notNull().default(1),revision:integer().notNull().default(0)
+ store_id:integer().notNull().references(()=>stores.id),uid:text().notNull().references(()=>staffAccounts.uid),role:text().notNull(),enabled:integer().notNull().default(1),revision:integer().notNull().default(0),setup_required:integer().notNull().default(0)
 },t=>[primaryKey({columns:[t.store_id,t.uid]}),check('member_role',sql`${t.role} IN ('OWNER','STAFF')`)]);
 export const invitations = sqliteTable('store_invitation', {
- id:text().primaryKey(),store_id:integer().notNull().references(()=>stores.id),email:text().notNull(),role:text().notNull(),created_by:text().notNull(),expires:integer().notNull(),accepted_uid:text(),revoked:integer().notNull().default(0),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`)
+ id:text().primaryKey(),store_id:integer().notNull().references(()=>stores.id),email:text().notNull(),role:text().notNull(),created_by:text().notNull(),expires:integer().notNull(),accepted_uid:text(),revoked:integer().notNull().default(0),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`),
+ flow:text().notNull().default('legacy'),mail_status:text().notNull().default('NOT_SENT'),mail_attempted_at:integer(),mail_sent_at:integer(),mail_attempt_id:text(),mail_error:text()
 },t=>[index('invitations_by_email').on(t.email,t.expires),check('invitation_role',sql`${t.role} IN ('OWNER','STAFF')`)]);
 export const accountAudit=sqliteTable('account_audit',{
  id:integer().primaryKey({autoIncrement:true}),store_id:integer(),actor:text().notNull(),action:text().notNull(),target:text().notNull(),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`)

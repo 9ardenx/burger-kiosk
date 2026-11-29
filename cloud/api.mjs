@@ -1,4 +1,5 @@
 import {franchiseStores} from './franchise.mjs';
+import {invitationPreview,acceptInvitation,sendInvitation} from './invitations.mjs';
 import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
 import {notificationConfig,notificationEvents,subscribePush,pushStatus,unsubscribePush,testPush,scheduleNotifications} from './notifications.mjs';
 import {storeProfile,saveStoreProfile} from './store-profile.mjs';
@@ -311,7 +312,8 @@ async function adminRoute(db,env,path,request,body,ctx) {
   if(path.startsWith('/api/admin/accounts')){
     check(!actor.legacy,'이메일 계정을 먼저 연결해 주세요.',403,'ACCOUNT_LOGIN_REQUIRED');
     if(path==='/api/admin/accounts'&&!body)return listMembers(db);
-    if(path==='/api/admin/accounts/invite'&&body)return inviteMember(db,actor,body);
+    if(path==='/api/admin/accounts/invite'&&body){const result=await inviteMember(db,actor,body);return {...result,mail:await sendInvitation(db,env,result.invitation_id,{automatic:true})};}
+    if(path==='/api/admin/accounts/resend'&&body)return {mail:await sendInvitation(db,env,body.id)};
     if(path==='/api/admin/accounts/member'&&body)return changeMember(db,actor,body);
     if(path==='/api/admin/accounts/revoke'&&body)return revokeInvitation(db,actor,body);
   }
@@ -379,9 +381,16 @@ async function dispatch(request,env,path,ctx) {
     check(body && typeof body==="object" && !Array.isArray(body),"입력값을 확인해 주세요.");
   } else check(request.method==="GET","허용하지 않는 요청입니다.",405);
   if(path==='/api/auth/config'&&!body)return accountConfig(db,env);
+  const invite=path.match(/^\/api\/invitations\/([a-f0-9-]{36})$/);
+  if(invite&&!body)return invitationPreview(db,invite[1]);
+  if(path==='/api/account/accept-invitation'&&body)return acceptInvitation(db,env,request,body);
   if(path==='/api/account'&&!body)return accountInfo(db,await principal(db,env,request));
   if(path==='/api/account/notifications/unsubscribe'&&body)return unsubscribePush(db,await principal(db,env,request),body);
-  if(path==='/api/account/stores'){const actor=await principal(db,env,request);return body?createStore(db,actor,body):franchiseStores(db,actor);}
+  if(path==='/api/account/stores'){
+    const actor=await principal(db,env,request);if(!body)return franchiseStores(db,actor);
+    const result=await createStore(db,actor,body);
+    return {...result,...(result.invitation_id?{mail:await sendInvitation(storeDb(db,result.store.id),env,result.invitation_id,{automatic:true})}:{})};
+  }
   if(path==='/api/account/sales'&&!body)return hqSales(db,await principal(db,env,request),new URL(request.url).searchParams);
   if(path.startsWith('/api/account/supply')){
     const actor=await principal(db,env,request);requireHQ(actor);
