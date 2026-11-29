@@ -1,8 +1,8 @@
-import {groupHtml, groupEditor, readGroupEditor} from "./group-editor.js?v=20261129-v116";
-import {validateGroups} from "./choice-rules.js?v=20261129-v116";
-import {escapeText} from "./common.js?v=20261129-v116";
-import {labels,menuPicture} from "./catalog.js?v=20261129-v116";
-import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261129-v116";
+import {groupHtml, groupEditor, readGroupEditor} from "./group-editor.js?v=20261130-v117";
+import {validateGroups} from "./choice-rules.js?v=20261130-v117";
+import {escapeText} from "./common.js?v=20261130-v117";
+import {labels,menuPicture} from "./catalog.js?v=20261130-v117";
+import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v117";
 function categoryOptions(selected) {
   return Object.entries(labels).map(([id,label])=>`<option value="${escapeText(id)}" ${selected===id?"selected":""}>${escapeText(label)}</option>`).join("");
 }
