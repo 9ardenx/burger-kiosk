@@ -11,7 +11,7 @@ export function workspaceRoute(account,{workspace,tab,storeId,freshLogin=false}=
   return {workspace:mode,tab:!freshLogin&&Object.hasOwn(allowed,tab)?tab:'hqhome',storeId:store?.id??null};
  }
  const allowed=store?.role==='STAFF'?{orders:storeTabs.orders}:{...storeTabs,...(account?.legacy?{security:'암호 관리'}:{})};
- return {workspace:mode,tab:store?.address_pending&&store.role!=='STAFF'&&!hq?'storeinfo':!freshLogin&&Object.hasOwn(allowed,tab)?tab:'orders',storeId:store?.id??null};
+  return {workspace:mode,tab:(store?.address_pending||store?.setup_required)&&store.role!=='STAFF'&&!hq?'storeinfo':!freshLogin&&Object.hasOwn(allowed,tab)?tab:'orders',storeId:store?.id??null};
 }
 export function workspaceTabs(account,workspace){
  if(workspace==='hq'&&account?.platform_role==='HQ')return hqTabs;
