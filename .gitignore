@@ -15,3 +15,6 @@ data/
 /.wrangler/
 # Allow a previously launched local server to keep serving its old files.
 /kiosk/static/
+# NFC device capabilities and retry journals stay on the device.
+*.private.json
+*.private.json.tmp

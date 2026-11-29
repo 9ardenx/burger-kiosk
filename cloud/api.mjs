@@ -4,6 +4,7 @@ import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
 import {receiptInsert,receiptLink,readReceipt} from './receipts.mjs';
 import {refundToss} from './refunds.mjs';
 import {pairDisplay,displayOrders} from './display.mjs';
+import {nfcPublic,nfcAdmin,pollNfc,tagNfc,beginNfc,resolveNfc} from './nfc.mjs';
 import {notificationConfig,notificationEvents,subscribePush,pushStatus,unsubscribePush,testPush,scheduleNotifications} from './notifications.mjs';
 import {storeProfile,saveStoreProfile} from './store-profile.mjs';
 import {hqSales} from './hq-sales.mjs';
@@ -78,6 +79,8 @@ const orderSelect = `SELECT o.id,o.number,CASE WHEN o.cancelled_at IS NOT NULL T
     'has_key',EXISTS(SELECT 1 FROM toss_checkout t WHERE t.payment_id=p.id AND t.payment_key IS NOT NULL),
     'needs_reconcile',EXISTS(SELECT 1 FROM toss_checkout t WHERE t.payment_id=p.id AND (t.confirm_started=1 OR t.cancel_requested=1)),
     'notice',(SELECT last_error FROM toss_checkout t WHERE t.payment_id=p.id))
+    WHEN p.mode='nfc_test' THEN json_object('id',p.id,'status',p.status,'mode',p.mode,
+     'notice',(SELECT notice FROM nfc_checkout WHERE payment_id=p.id),'terminal_name',(SELECT t.name FROM nfc_checkout c JOIN nfc_terminal t ON t.id=c.terminal_id WHERE c.payment_id=p.id),'expires',(SELECT expires FROM nfc_checkout WHERE payment_id=p.id))
     ELSE json_object('id',p.id,'status',p.status,'mode',p.mode) END FROM payment p
      WHERE p.order_id=o.id ORDER BY p.rowid DESC LIMIT 1) AS payment FROM orders o`;
 function toView(row) {
@@ -186,8 +189,8 @@ async function cancelByAdmin(db,id,body) {
   // One conditional write arbitrates cancel vs. kitchen progression; approval history remains intact.
   const result=await statement(db,`UPDATE orders SET cancelled_at=CURRENT_TIMESTAMP,cancelled_by='admin',cancel_reason=?,restock_on_cancel=?
     WHERE id=? AND store_id=${storeId(db)} AND status=? AND cancelled_at IS NULL
-    AND EXISTS(SELECT 1 FROM payment WHERE order_id=? AND status='SUCCESS' AND mode='demo')
-    AND NOT EXISTS(SELECT 1 FROM payment WHERE order_id=? AND (mode!='demo' OR status='PENDING'))`,
+    AND EXISTS(SELECT 1 FROM payment WHERE order_id=? AND status='SUCCESS' AND mode IN ('demo','nfc_test'))
+    AND NOT EXISTS(SELECT 1 FROM payment WHERE order_id=? AND ((status='SUCCESS' AND mode NOT IN ('demo','nfc_test')) OR status='PENDING'))`,
     body.reason.trim(),Number(restock),id,body.expected,id,id).run();
   const row=await statement(db,orderSelect+' WHERE o.id=? AND o.store_id=?',id,storeId(db)).first();
   check(row,'주문을 찾을 수 없습니다.',404);
@@ -325,6 +328,7 @@ async function adminRoute(db,env,path,request,body,ctx) {
   if(['/api/admin/security','/api/admin/password','/api/admin/recovery-code'].includes(path))check(actor.legacy,'이메일 계정의 비밀번호 복구를 이용해 주세요.',403,'ACCOUNT_LOGIN_REQUIRED');
   if(path==='/api/admin/promotions')return body?savePromotions(db,body):promotionState(db);
   if(path==='/api/admin/display-devices'&&body)return pairDisplay(db,actor,body);
+  if(path==='/api/admin/nfc')return nfcAdmin(db,actor,body);
   if(path==='/api/admin/display-devices/revoke'&&body)return pairDisplay(db,actor,body,true);
   if(path==='/api/admin/ingredients'&&!body)return ingredientInventory(db);
   const ingredientMatch=path.match(/^\/api\/admin\/ingredients\/(\d+)$/);
@@ -418,10 +422,12 @@ async function dispatch(request,env,path,ctx) {
   const store=await resolveStore(db,request);db=storeDb(db,store.id);
   if(path.startsWith("/api/admin/"))return adminRoute(db,env,path,request,body,ctx);
   if(path==='/api/display/orders'&&body)return displayOrders(db,body);
+  if(path==='/api/nfc/poll'&&body)return pollNfc(db,body);
+  if(path==='/api/nfc/tag'&&body){const result=await tagNfc(db,body);if(result.status==='APPROVED')await scheduleNotifications(db,env,ctx,store.id,true);return result;}
   const receipt=path.match(/^\/api\/receipts\/([a-f0-9]{32})$/);
   if(receipt&&body)return readReceipt(db,receipt[1],body);
   if(path==='/api/ads'&&!body)return adState(db,true);
-  if(path==="/api/menu" && !body)return {store,menu:await catalog(db,true,true),categories:(await categoryState(db)).items,...paymentConfig(env),server_time:(await db.prepare("SELECT unixepoch('now')*1000 AS now").first()).now};
+  if(path==="/api/menu" && !body)return {store,menu:await catalog(db,true,true),categories:(await categoryState(db)).items,...paymentConfig(env),nfc:await nfcPublic(db),server_time:(await db.prepare("SELECT unixepoch('now')*1000 AS now").first()).now};
   const token=request.headers.get("X-Kiosk-Session");
   check(validKey(token),"고객 세션을 확인해 주세요.",401);
   const customer=await digest(token);
@@ -434,6 +440,9 @@ async function dispatch(request,env,path,ctx) {
     const previous=await readOrder(db,m[1],customer);
     check(previous.status!=='CANCELLED','취소한 주문입니다. 메뉴를 다시 선택해 주세요.',409,'ORDER_CANCELLED');
     if(previous.payment?.status==='PENDING'||previous.number!==null)return previous;
+    if(body.method==='nfc_test'){
+      check(validKey(body.key),'결제 요청을 확인해 주세요.');await beginNfc(db,customer,m[1],(await digest(m[1]+'/'+body.key)).slice(0,32),body.terminal_id);return readOrder(db,m[1],customer);
+    }
     if(paymentConfig(env).mode!=='demo'){
       check(validKey(body.key),'결제 요청을 확인해 주세요.');
       check(body.checkout_version==='v115','결제 화면이 업데이트되었습니다. 새로고침 후 다시 시도해 주세요.',409,'CLIENT_UPDATE_REQUIRED');
@@ -442,7 +451,7 @@ async function dispatch(request,env,path,ctx) {
     const order=await attempt(db,customer,m[1],body);await scheduleNotifications(db,env,ctx,store.id,true);return order;
   }
   const payment=path.match(/^\/api\/payments\/([a-f0-9]{32})$/);
-  if(payment&&body){const id=await resolveToss(db,env,customer,payment[1],body);await scheduleNotifications(db,env,ctx,store.id,true);return readOrder(db,id,customer);}
+  if(payment&&body){const id=await resolveNfc(db,customer,payment[1],body)??await resolveToss(db,env,customer,payment[1],body);await scheduleNotifications(db,env,ctx,store.id,true);return readOrder(db,id,customer);}
   if(m && !m[2] && !body)return readOrder(db,m[1],customer);
   throw new Problem("경로를 찾을 수 없습니다.",404);
 }

@@ -1,16 +1,17 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261130-v118';
-import {evaluateGroups} from "./choice-rules.js?v=20261130-v118";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261130-v118";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261130-v118";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261130-v118';
-import {buildAdSlides} from './ad-slides.js?v=20261130-v118';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261130-v119';
+import {evaluateGroups} from "./choice-rules.js?v=20261130-v119";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261130-v119";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261130-v119";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261130-v119';
+import {buildAdSlides} from './ad-slides.js?v=20261130-v119';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
-const defaults = () => ({cart: [], page: "welcome", diningType:null, checkoutKey: null, orderId: null, paymentId:null, attemptKey: null, callback: null});
+const defaults = () => ({cart: [], page: "welcome", diningType:null, checkoutKey: null, orderId: null, paymentId:null, paymentMethod:'default', nfcTerminal:null, attemptKey: null, callback: null});
 let state;
 try { state = {...defaults(), ...JSON.parse(sessionStorage.getItem(storageKey))}; }
 catch { state = defaults(); }
+let nfc={enabled:false,terminals:[]};
 let menu = [], mode = "demo", clientKey = "", order = null, busy = false;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let ads=[],adCatalog=[],adIndex=0,adPaused=reducedMotion.matches,adElapsed=0,adLastTick=performance.now(),adAnimation=null;
@@ -72,7 +73,7 @@ async function leaveCheckout() {
 async function loadMenu() {
   const catalog = await api("/api/menu");
   setPriceClock(catalog.server_time);
-  menu = catalog.menu; mode = catalog.mode; clientKey = catalog.clientKey;
+  menu = catalog.menu; mode = catalog.mode; clientKey = catalog.clientKey; nfc=catalog.nfc??{enabled:false,terminals:[]};
   updateAdSlides();
   if(catalog.store)document.querySelector('.brand span')?.replaceChildren(document.createTextNode(catalog.store.name));
   setCategories(catalog.categories);if(categoryFilter!=='all'&&!Object.hasOwn(labels,categoryFilter))categoryFilter='all';
@@ -187,14 +188,15 @@ function checkoutView() {
   const lines = order ? itemsHtml(order.items) : cartLines();
   const amount = order ? order.total : total();
   return `<div class="narrow"><div class="heading"><h1>주문 확인 및 결제</h1><p>메뉴와 최종 금액을 확인해 주세요.</p></div>
-    <section class="panel"><p class="dining-summary">이용 방식 · <strong>${diningName(order?order.dining_type:state.diningType)}</strong></p>${lines}<div class="line-heading pay-method"><span>결제 방식</span><b>${mode==="demo"?"모의 카드 결제":"토스페이먼츠 테스트"}</b></div>
-    ${paymentNote()}${demoSelect()}<div class="total"><span>최종 결제 금액</span><strong>${money(amount)}</strong></div>
-    <div class="actions">${button("cart","장바구니 수정",false)}${button("pay",money(amount)+" 결제하기",true,mode==="unavailable")}</div>
+    <section class="panel"><p class="dining-summary">이용 방식 · <strong>${diningName(order?order.dining_type:state.diningType)}</strong></p>${lines}<div class="line-heading pay-method"><span>결제 방식</span><b>${state.paymentMethod==="nfc_test"?"NFC 모의결제":mode==="demo"?"모의 카드 결제":"토스페이먼츠 테스트"}</b></div>
+    ${nfcChoice()}${paymentNote()}${demoSelect()}<div class="total"><span>최종 결제 금액</span><strong>${money(amount)}</strong></div>
+    <div class="actions">${button("cart","장바구니 수정",false)}${button("pay",money(amount)+" 결제하기",true,mode==="unavailable"&&state.paymentMethod!=="nfc_test")}</div>
     <div class="checkout-exits">${button("menu","메뉴 선택으로 돌아가기",false)}<button class="text-btn" data-action="cancel-order">주문 전체 취소</button></div></section></div>`;
 }
-function paymentNote(){return mode==="toss"?'<p class="info-note">토스 테스트 결제 · 실제 출금 없음</p>':mode==="unavailable"?'<p class="error-note">결제 설정을 확인하고 있습니다. 매장에 문의해 주세요.</p>':"";}
+function nfcChoice(){return nfc.enabled?`<label class="select-row">결제수단 선택<select id="payment-method"><option value="default" ${state.paymentMethod!=='nfc_test'?'selected':''}>${mode==='demo'?'화면 모의결제':'토스 테스트 결제'}</option><option value="nfc_test" ${state.paymentMethod==='nfc_test'?'selected':''}>NFC 모의카드 · 실제 출금 없음</option></select></label>${state.paymentMethod==='nfc_test'?`<label class="select-row">태그할 단말기<select id="nfc-terminal">${nfc.terminals.map(t=>`<option value="${escapeText(t.id)}" ${state.nfcTerminal===t.id?'selected':''}>${escapeText(t.name)}${t.online?'':' · 연결 확인 필요'}</option>`).join('')}</select></label><p class="info-note">선택한 단말기에 등록된 테스트 카드를 태그해 주세요.</p>`:''}`:'';}
+function paymentNote(){if(order?.payment?.mode==='nfc_test'&&order.payment.status==='SUCCESS')return '<p class="info-note">APPROVED · NFC 테스트 승인 · 실제 출금 없음</p>';if(order?.payment?.mode==='nfc_test'&&['PENDING','SUCCESS'].includes(order.payment.status)||state.paymentMethod==='nfc_test')return '<p class="info-note">NFC 모의결제 · 실제 출금 없음</p>';return mode==="toss"?'<p class="info-note">토스 테스트 결제 · 실제 출금 없음</p>':mode==="unavailable"?'<p class="error-note">결제 설정을 확인하고 있습니다. 매장에 문의해 주세요.</p>':"";}
 function demoSelect() {
-  return mode==="demo"?`<label class="select-row">모의 승인 결과<select id="demo-result"><option value="success">승인 성공</option><option value="failure">승인 거절</option></select></label>`:"";
+  return mode==="demo"&&state.paymentMethod!=="nfc_test"?`<label class="select-row">모의 승인 결과<select id="demo-result"><option value="success">승인 성공</option><option value="failure">승인 거절</option></select></label>`:"";
 }
 function resultView() {
   if (!order) return checkoutView();
@@ -205,6 +207,7 @@ function resultView() {
   if (state.page==="done") return `<div class="narrow"><div class="heading"><h1>주문이 접수되었습니다</h1></div><div class="panel receipt">
     <div class="pickup"><span>${diningName(order.dining_type)} · 주문번호</span><strong>${String(order.number).padStart(3,"0")}</strong></div><p>수령 시 주문번호를 확인해 주세요.</p>
     ${paymentNote()}${itemsHtml(order.items)}<div class="total"><span>결제 금액</span><strong>${money(order.total)}</strong></div><div class="actions">${button('receipt','결제 내역서 보기',false)}${button("reset","처음으로")}</div></div>`;
+  if(state.page==='pending'&&order.payment?.mode==='nfc_test')return `<div class="narrow"><h1>테스트 카드를 태그해 주세요</h1><section class="panel"><h2>${escapeText(order.payment.terminal_name||'NFC 단말기')}</h2>${paymentNote()}${itemsHtml(order.items)}<div class="total"><span>테스트 승인 금액</span><strong>${money(order.total)}</strong></div><p>90초 안에 등록된 시연용 카드를 태그해 주세요. 승인 결과를 자동으로 확인합니다.</p><p id="nfc-connection" role="status"></p><div class="actions">${button('resume','결과 다시 확인')}${button('cancel-payment','결제 중단',false)}</div></section></div>`;
   const failed = state.page==="failed";
   return `<div class="narrow"><div class="heading"><h1>${failed?"결제를 다시 시도해 주세요":"결제 결과 확인"}</h1></div><section class="panel">
     <p class="${failed?"error-note":"info-note"}">${failed?"승인이 거절되었거나 결제창이 닫혔습니다. 같은 주문으로 다시 결제할 수 있습니다.":
@@ -240,6 +243,7 @@ function applyOrder(record) {
 async function pay() {
   if(!order&&!validDining()){go('welcome');notice('매장 또는 포장을 먼저 선택해 주세요.');return;}
   const demo_result=document.querySelector("#demo-result")?.value || "success";
+  if(state.paymentMethod==='nfc_test'){state.nfcTerminal=document.querySelector('#nfc-terminal')?.value??state.nfcTerminal??nfc.terminals[0]?.id;if(!state.nfcTerminal)throw Error('연결된 NFC 단말기가 없습니다. 매장에 문의해 주세요.');save();}
   if (!state.checkoutKey) {state.checkoutKey=crypto.randomUUID();save();}
   if (!order) {
     order=await api("/api/orders",{key:state.checkoutKey,dining_type:state.diningType,items:state.cart.map(l=>({
@@ -248,7 +252,7 @@ async function pay() {
     state.orderId=order.id;save();
   }
   if(!state.attemptKey) {state.attemptKey=crypto.randomUUID();save();}
-  const record=await api(`/api/orders/${order.id}/attempts`,{key:state.attemptKey,demo_result,checkout_version:"v115"});
+  const record=await api(`/api/orders/${order.id}/attempts`,{key:state.attemptKey,demo_result,checkout_version:'v115',...(state.paymentMethod==='nfc_test'?{method:'nfc_test',terminal_id:state.nfcTerminal}:{})});
   applyOrder(record);
   if(record.payment?.status==="PENDING") await resume();
 }
@@ -264,7 +268,7 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261130-v118');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261130-v119');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,
@@ -276,6 +280,7 @@ async function openGateway() {
   }
 }
 async function resume() {
+  if(order?.payment?.mode==='nfc_test'){applyOrder(await api('/api/payments/'+order.payment.id,{}));return;}
   if(state.callback) {
     const {attempt, data}=state.callback;
     const record=await api("/api/payments/"+attempt,data);
@@ -298,6 +303,7 @@ async function run(task) {
   catch(error){try {await recover(error);} catch(second) {notice(second.message);} }
   finally {busy=false;app.inert=false;app.removeAttribute("aria-busy");}
 }
+document.addEventListener('change',e=>{if(busy)return;if(e.target.id==='payment-method'){state.paymentMethod=e.target.value;state.attemptKey=null;save();render();}if(e.target.id==='nfc-terminal'){state.nfcTerminal=e.target.value;save();}});
 document.addEventListener("click",event=>{
   const filterButton=event.target.closest("[data-category]");
   if(filterButton && !busy){categoryFilter=filterButton.dataset.category;render();return;}
@@ -358,6 +364,11 @@ async function boot() {
 app.innerHTML='<button class="secondary" data-action="reload">메뉴 다시 불러오기</button>';
 run(boot);
 
+let checkingNfc=false;
+setInterval(async()=>{if(checkingNfc||busy||document.hidden||state.page!=='pending'||order?.payment?.mode!=='nfc_test')return;checkingNfc=true;const id=order.payment.id;
+ try{const result=await api('/api/payments/'+id,{},undefined,undefined,{signal:AbortSignal.timeout(8000)});if(!busy&&state.page==='pending'&&order?.payment?.id===id){if(result.payment.status!=='PENDING')applyOrder(result);else{const n=document.querySelector('#nfc-connection');if(n)n.textContent='단말기 태그를 기다리고 있습니다.';}}}
+ catch{const n=document.querySelector('#nfc-connection');if(n)n.textContent='서버 연결 확인 중입니다. 승인 완료로 처리하지 않았습니다.';}finally{checkingNfc=false;}
+},2000);
 let checkingShelf=false;
 async function refreshShelf() {
   if(checkingShelf || document.hidden || busy || dialog.open)return;
@@ -403,4 +414,4 @@ setInterval(()=>{
 },250);
 document.addEventListener('visibilitychange',resetAdClock);
 reducedMotion.addEventListener('change',event=>{if(event.matches){adPaused=true;resetAdClock();const b=document.querySelector('[data-action=ad-pause]');if(b){b.setAttribute('aria-label','광고 자동 재생');b.setAttribute('aria-pressed','true');}if(adAnimation)paintAd();}});
-import {openReceipt} from './receipt-link.js?v=20261130-v118';
+import {openReceipt} from './receipt-link.js?v=20261130-v119';

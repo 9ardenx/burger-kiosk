@@ -11,6 +11,8 @@ export async function setup(t) {
   sqlite.exec(readFileSync(new URL('../cloud/v116-migration.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../cloud/v117-migration.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../cloud/v118-migration.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../cloud/v119-migration.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../cloud/nfc-triggers.sql',import.meta.url),'utf8'));
   const DB={prepare(sql){
     const make=args=>({sql,bind:(...values)=>make(values),
       async all(){return {results:sqlite.prepare(sql).all(...args),meta:{changes:0}};},

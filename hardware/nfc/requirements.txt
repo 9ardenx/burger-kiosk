@@ -1,0 +1,2 @@
+Adafruit-Blinka>=8,<9
+adafruit-circuitpython-pn532>=2,<3

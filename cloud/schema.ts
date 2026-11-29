@@ -36,6 +36,17 @@ export const payments = sqliteTable("payment", {
   status: text().notNull(), amount: integer().notNull(), mode: text().notNull().default("demo"),
   created_at: text().notNull().default(sql`CURRENT_TIMESTAMP`)
 }, t => [index("payments_by_order").on(t.order_id), uniqueIndex("one_success").on(t.order_id).where(sql`status = 'SUCCESS'`),uniqueIndex('one_active_payment').on(t.order_id).where(sql`status IN ('PENDING','SUCCESS')`)]);
+
+export const nfcSettings=sqliteTable('nfc_settings',{store_id:integer().primaryKey().references(()=>stores.id),enabled:integer().notNull().default(0)});
+export const nfcTerminals=sqliteTable('nfc_terminal',{
+ id:text().primaryKey(),store_id:integer().notNull().references(()=>stores.id),owner_uid:text().notNull().references(()=>staffAccounts.uid),name:text().notNull(),token_hash:text().notNull().unique(),revoked:integer().notNull().default(0),last_seen:integer().notNull().default(0),enroll_until:integer().notNull().default(0),enroll_label:text().notNull().default(''),enroll_outcome:text().notNull().default('APPROVED')
+},t=>[index('nfc_terminal_store').on(t.store_id)]);
+export const nfcCards=sqliteTable('nfc_card',{
+ id:text().primaryKey(),store_id:integer().notNull().references(()=>stores.id),uid_hash:text().notNull(),label:text().notNull(),outcome:text().notNull().default('APPROVED'),enabled:integer().notNull().default(1)
+},t=>[uniqueIndex('nfc_card_store_uid').on(t.store_id,t.uid_hash)]);
+export const nfcCheckouts=sqliteTable('nfc_checkout',{
+ payment_id:text().primaryKey().references(()=>payments.id),terminal_id:text().notNull().references(()=>nfcTerminals.id),phase:text().notNull().default('WAITING'),expires:integer().notNull(),notice:text().notNull().default(''),approval_id:text(),uid_hash:text()
+},t=>[uniqueIndex('nfc_terminal_waiting').on(t.terminal_id).where(sql`phase='WAITING'`)]);
 export const tossCheckouts=sqliteTable('toss_checkout',{
  payment_id:text().primaryKey().references(()=>payments.id),payment_key:text(),phase:text().notNull().default('OPEN'),confirm_started:integer().notNull().default(0),cancel_requested:integer().notNull().default(0),lease_owner:text(),lease_until:integer().notNull().default(0),last_error:text().notNull().default(''),updated_at:integer().notNull().default(0)
 },t=>[uniqueIndex('toss_payment_key_unique').on(t.payment_key)]);
