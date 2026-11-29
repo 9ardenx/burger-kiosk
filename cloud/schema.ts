@@ -107,6 +107,9 @@ export const accountAudit=sqliteTable('account_audit',{
 export const accountPolicy=sqliteTable('account_policy',{
  id:integer().primaryKey(),legacy_disabled:integer().notNull().default(0)
 });
+export const displayDevices=sqliteTable('display_device',{
+ token_hash:text().primaryKey(),store_id:integer().notNull().references(()=>stores.id),owner_uid:text().notNull().references(()=>staffAccounts.uid),revoked:integer().notNull().default(0),created_at:text().notNull().default(sql`CURRENT_TIMESTAMP`)
+},t=>[index('display_device_store').on(t.store_id)]);
 export const ingredients=sqliteTable('ingredient',{
  id:integer().primaryKey({autoIncrement:true}),registration_key:text().notNull().unique(),name:text().notNull(),unit:text().notNull(),pack_label:text().notNull(),pack_size:integer().notNull(),active:integer().notNull().default(1),revision:integer().notNull().default(0)
 },t=>[check('ingredient_pack',sql`${t.pack_size} BETWEEN 1 AND 1000000`),check('ingredient_active',sql`${t.active} IN (0,1)`)]);

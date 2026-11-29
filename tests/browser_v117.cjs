@@ -1,7 +1,7 @@
 // Loopback only; isolated D1 adapter and deterministic test PG, never a production order.
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 async function main(){
- const out='data/qa/v1.17';let cleanup,base,oldMode=true;const errors=[],legacyFiles=new Map();
+ const out=process.env.KIOSK_QA_OUT??'data/qa/v1.17';let cleanup,base,oldMode=true;const errors=[],legacyFiles=new Map();
  const {tenantFixture}=await import('./tenant-fixture.mjs'),{tossFixture}=await import('./toss-fixture.mjs'),{handleKiosk}=await import('../cloud/api.mjs');
  const f=await tenantFixture({after(fn){cleanup=fn;}}),pg=tossFixture(f);
  f.sqlite.exec("INSERT INTO inventory(menu_id,enabled,quantity) VALUES(1,1,10); UPDATE store SET business_name='테스트 버거',business_number='1234567890',business_owner='테스트 점주',business_phone='0311234567',address='경기도 용인시 처인구 모현읍' WHERE id=1");

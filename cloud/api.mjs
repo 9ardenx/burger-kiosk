@@ -3,6 +3,7 @@ import {invitationPreview,acceptInvitation,sendInvitation} from './invitations.m
 import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
 import {receiptInsert,receiptLink,readReceipt} from './receipts.mjs';
 import {refundToss} from './refunds.mjs';
+import {pairDisplay,displayOrders} from './display.mjs';
 import {notificationConfig,notificationEvents,subscribePush,pushStatus,unsubscribePush,testPush,scheduleNotifications} from './notifications.mjs';
 import {storeProfile,saveStoreProfile} from './store-profile.mjs';
 import {hqSales} from './hq-sales.mjs';
@@ -323,6 +324,8 @@ async function adminRoute(db,env,path,request,body,ctx) {
   }
   if(['/api/admin/security','/api/admin/password','/api/admin/recovery-code'].includes(path))check(actor.legacy,'이메일 계정의 비밀번호 복구를 이용해 주세요.',403,'ACCOUNT_LOGIN_REQUIRED');
   if(path==='/api/admin/promotions')return body?savePromotions(db,body):promotionState(db);
+  if(path==='/api/admin/display-devices'&&body)return pairDisplay(db,actor,body);
+  if(path==='/api/admin/display-devices/revoke'&&body)return pairDisplay(db,actor,body,true);
   if(path==='/api/admin/ingredients'&&!body)return ingredientInventory(db);
   const ingredientMatch=path.match(/^\/api\/admin\/ingredients\/(\d+)$/);
   if(ingredientMatch&&body)return adjustIngredient(db,actor,Number(ingredientMatch[1]),body);
@@ -414,6 +417,7 @@ async function dispatch(request,env,path,ctx) {
   }
   const store=await resolveStore(db,request);db=storeDb(db,store.id);
   if(path.startsWith("/api/admin/"))return adminRoute(db,env,path,request,body,ctx);
+  if(path==='/api/display/orders'&&body)return displayOrders(db,body);
   const receipt=path.match(/^\/api\/receipts\/([a-f0-9]{32})$/);
   if(receipt&&body)return readReceipt(db,receipt[1],body);
   if(path==='/api/ads'&&!body)return adState(db,true);
