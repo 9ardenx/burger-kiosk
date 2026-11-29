@@ -1,7 +1,7 @@
-import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261130-v117';
-import {getStoreId} from './backend.js?v=20261130-v117';
+import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261130-v117-r2';
+import {getStoreId} from './backend.js?v=20261130-v117-r2';
 const params=new URL(location.href).searchParams,id=params.get('order'),token=location.hash.slice(1);
-const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261130-v117');
+const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261130-v117-r2');
 if(params.get('from')==='admin'){back.searchParams.set('workspace','store');back.hash='orders';}
 document.querySelector('#back').href=back.href;
 const date=v=>{if(!v)return '정보 없음';const d=new Date(v.includes('T')?v:v.replace(' ','T')+'Z');return Number.isNaN(d.getTime())?'정보 없음':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});};
@@ -14,7 +14,7 @@ async function load(){
   document.title=String(r.number).padStart(3,'0')+'번 테스트 결제 내역서';
   app.innerHTML=`<article class="statement"><h1>테스트 결제 내역서</h1><p class="info-note">${r.mode==='toss_test'?'토스 테스트 결제':'모의 결제'} · 실제 출금 없음<br>실제 카드 매출전표·현금영수증이 아닙니다.</p>
    ${cancelled?'<p class="void">전액 취소 완료</p>':r.refund_status==='PENDING'?'<p class="info-note">취소 결과 확인 중 · 취소 확정 전입니다.</p>':'<p>결제 승인 · 주문 접수 완료</p>'}
-   <h2>${escapeText(s.name)} · ${String(r.number).padStart(3,'0')}번</h2><dl>${field('이용 방식',r.dining_type==='TAKEOUT'?'포장':r.dining_type==='DINE_IN'?'매장':'이전 주문 · 선택 기록 없음')}${field('결제 일시',date(a.approved_at??r.paid_at))}${cancelled?field('취소 일시',date(r.cancelled_at)):''}</dl>
+   <h2>${escapeText(s.name)} · ${String(r.number).padStart(3,'0')}번</h2><dl>${field('이용 방식',r.dining_type==='TAKEOUT'?'포장':r.dining_type==='DINE_IN'?'매장':'이전 주문 · 선택 기록 없음')}${field(a.approved_at?'결제 승인 일시':'결제 요청 일시',date(a.approved_at??r.paid_at))}${cancelled?field('취소 일시',date(r.cancelled_at)):''}</dl>
    <h2>주문 내역</h2>${itemsHtml(r.items)}<div class="total"><span>최초 결제 금액</span><strong>${money(r.total)}</strong></div>
    ${cancelled?`<dl>${field('취소 금액',money(r.total))}${field('취소 후 결제 금액',money(0))}</dl>`:''}
    <h2>결제 정보</h2><dl>${field('결제 수단',a.method)}${field('카드 번호',a.card_number)}${field('승인번호',a.approval_number)}${field('결제 식별번호',r.id)}${field('공급가액',a.supplied_amount==null?null:money(a.supplied_amount))}${field('부가세',a.vat==null?null:money(a.vat))}${field('면세 금액',a.tax_free_amount==null?null:money(a.tax_free_amount))}</dl>

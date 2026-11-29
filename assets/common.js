@@ -4,7 +4,7 @@ export const escapeText = value => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
 
-export { api } from "./backend.js?v=20261130-v117";
+export { api } from "./backend.js?v=20261130-v117-r2";
 
 export function notice(message = "") {
   const element = document.querySelector("#notice");

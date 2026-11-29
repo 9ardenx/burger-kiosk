@@ -1,23 +1,23 @@
-import {franchiseView} from './franchise-ui.js?v=20261130-v117';
-import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v117';
-import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v117';
-import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v117';
-import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v117';
-import {hqSalesView} from './hq-sales-ui.js?v=20261130-v117';
-import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v117';
-import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v117';
-import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v117';
-import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v117';
-import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v117';
-import {handleVariantButton} from "./group-editor.js?v=20261130-v117";
-import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v117";
-import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v117";
-import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v117";
-import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v117';
-import {adList,adEditor} from './advertising-ui.js?v=20261130-v117';
-import {diningName} from './welcome.js?v=20261130-v117';
-import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v117';
-import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v117";
+import {franchiseView} from './franchise-ui.js?v=20261130-v117-r2';
+import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v117-r2';
+import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v117-r2';
+import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v117-r2';
+import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v117-r2';
+import {hqSalesView} from './hq-sales-ui.js?v=20261130-v117-r2';
+import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v117-r2';
+import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v117-r2';
+import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v117-r2';
+import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v117-r2';
+import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v117-r2';
+import {handleVariantButton} from "./group-editor.js?v=20261130-v117-r2";
+import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v117-r2";
+import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v117-r2";
+import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v117-r2";
+import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v117-r2';
+import {adList,adEditor} from './advertising-ui.js?v=20261130-v117-r2';
+import {diningName} from './welcome.js?v=20261130-v117-r2';
+import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v117-r2';
+import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v117-r2";
 
 const tabs=document.querySelector('#tabs');
 const entryUrl=new URL(location.href);
@@ -149,7 +149,7 @@ function render() {
   const title=workspace==='hq'?'본사 관리':isStaff()?'직원 주문 관리':'매장 운영';
   document.title=title+' · 버거 키오스크';
   const brand=document.querySelector('.brand');brand.lastChild.textContent=title;
-  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v117');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
+  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v117-r2');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
   document.querySelector('.header-link').hidden=workspace==='hq';
   if(workspace==='store'&&identity?.stores.find(s=>s.id===getStoreId())?.setup_required){
     tabs.innerHTML='<button class="logout" data-act="logout">로그아웃</button>';document.querySelector('.header-link').hidden=true;
@@ -167,7 +167,7 @@ function render() {
     if(workspace==='store')app.insertAdjacentHTML('afterbegin',storeBar(identity,getStoreId()));
     else if(['accounts','storeinfo'].includes(current))app.insertAdjacentHTML('afterbegin',hqStoreContext(identity,getStoreId(),current));
     app.insertAdjacentHTML('afterbegin',workspaceBar(identity,workspace,getStoreId(),current));
-    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v117" data-kiosk-settings>이 기기 키오스크 설정</a></p>');
+    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v117-r2" data-kiosk-settings>이 기기 키오스크 설정</a></p>');
   }
   if(current==="orders")patchOrders();
   if(current==='promotions'&&promotionEdit)promotionPreview(app.querySelector('#promotion-editor'),menu);
@@ -519,4 +519,4 @@ document.addEventListener('input',event=>{
 document.addEventListener('input',event=>{const form=event.target.closest('#promotion-editor');if(form)promotionPreview(form,menu);});
 
 for(const type of ['input','change'])document.addEventListener(type,event=>{const form=event.target.closest('#create-store,#store-profile');if(form)updateNamePreview(form);});
-import {openReceipt} from './receipt-link.js?v=20261130-v117';
+import {openReceipt} from './receipt-link.js?v=20261130-v117-r2';

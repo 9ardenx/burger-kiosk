@@ -1,9 +1,9 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261130-v117';
-import {evaluateGroups} from "./choice-rules.js?v=20261130-v117";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261130-v117";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261130-v117";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261130-v117';
-import {buildAdSlides} from './ad-slides.js?v=20261130-v117';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261130-v117-r2';
+import {evaluateGroups} from "./choice-rules.js?v=20261130-v117-r2";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261130-v117-r2";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261130-v117-r2";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261130-v117-r2';
+import {buildAdSlides} from './ad-slides.js?v=20261130-v117-r2';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
@@ -264,7 +264,7 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261130-v117');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261130-v117-r2');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,
@@ -403,4 +403,4 @@ setInterval(()=>{
 },250);
 document.addEventListener('visibilitychange',resetAdClock);
 reducedMotion.addEventListener('change',event=>{if(event.matches){adPaused=true;resetAdClock();const b=document.querySelector('[data-action=ad-pause]');if(b){b.setAttribute('aria-label','광고 자동 재생');b.setAttribute('aria-pressed','true');}if(adAnimation)paintAd();}});
-import {openReceipt} from './receipt-link.js?v=20261130-v117';
+import {openReceipt} from './receipt-link.js?v=20261130-v117-r2';
