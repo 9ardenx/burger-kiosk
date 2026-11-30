@@ -131,6 +131,9 @@ class KeyboardReader:
         except queue.Empty:
             return None
 
+    def close(self):
+        pass
+
 
 class PN532Reader:
     def __init__(self):
@@ -147,6 +150,66 @@ class PN532Reader:
     def read(self):
         uid = self.reader.read_passive_target(timeout=0.2)
         return self.edge.update(bytes(uid).hex() if uid is not None else None)
+
+    def close(self):
+        self.cs.deinit()
+        self.spi.deinit()
+
+
+class RC522Reader:
+    def __init__(self, driver=None, sleep=time.sleep, emit=print):
+        from rc522 import RC522, CardReadError, ReaderError
+        try:
+            self.driver = driver if driver is not None else RC522()
+        except ReaderError as error:
+            raise TerminalError(str(error)) from None
+        self.card_error = CardReadError
+        self.reader_error = ReaderError
+        self.sleep, self.emit = sleep, emit
+        self.edge = TagEdge()
+        self.warned = False
+        self.description = f"RC522 SPI0 CE0 · RST BCM25 · VersionReg 0x{self.driver.version:02X}"
+
+    def read(self):
+        self.sleep(0.2)
+        try:
+            uid = self.driver.read_uid()
+        except self.reader_error as error:
+            raise TerminalError(str(error)) from None
+        except self.card_error:
+            # RF errors/collisions are NOT evidence that a held card was removed.
+            self.edge = TagEdge()
+            if not self.warned:
+                self.emit("태그를 읽지 못했습니다. 카드를 모두 떼고 한 장만 다시 대 주세요.")
+                self.warned = True
+            return None
+        if uid is None and self.edge.absent >= 2:
+            self.warned = False
+        return self.edge.update(uid)
+
+    def close(self):
+        self.driver.close()
+
+
+def make_reader(name):
+    if name == "rc522-spi":
+        return RC522Reader()
+    if name == "pn532-spi":
+        return PN532Reader()
+    return KeyboardReader()
+
+
+def check_reader(reader, timeout, clock=time.monotonic, emit=print):
+    """Local hardware check only: no config, Client, enrollment or payment calls."""
+    emit(getattr(reader, "description", "리더 연결 완료"))
+    emit("배선·태그 검사 · 서버 연결 없음. 카드를 1초 이상 떼었다가 한 장만 대 주세요.")
+    deadline = clock() + timeout
+    while clock() < deadline:
+        uid = reader.read()
+        if uid:
+            emit(f"TAG DETECTED · UID {len(uid) // 2}바이트 · 태그 인식 성공 · 결제 요청 없음")
+            return
+    raise TerminalError("태그를 찾지 못했습니다. 동봉 카드를 뗐다가 가까이 대고 다시 검사해 주세요.")
 
 
 class Terminal:
@@ -223,23 +286,40 @@ class Terminal:
         self.retry()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="실습용 NFC 카드 모의결제 단말기")
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--reader", choices=("pn532-spi", "keyboard"), default="pn532-spi")
+    parser.add_argument("--config")
+    parser.add_argument("--reader", choices=("pn532-spi", "rc522-spi", "keyboard"), default="pn532-spi")
+    parser.add_argument("--check-reader", action="store_true", help="연결 파일 없이 배선·태그만 검사 (서버 요청 없음)")
+    parser.add_argument("--check-timeout", type=int, default=20, help="리더 검사 대기 초 (1~120, 기본 20)")
     parser.add_argument("--allow-local", action="store_true", help="127.0.0.1 격리 검사 전용")
-    args = parser.parse_args()
-    config = read_config(args.config, args.allow_local)
-    journal = Journal(Path(args.config).with_name("nfc-pending.private.json"), config)
-    reader = PN532Reader() if args.reader == "pn532-spi" else KeyboardReader()
-    terminal = Terminal(Client(config), journal, lambda text: print(text, flush=True))
-    print("NFC 모의결제 단말기 · 시연용 카드 전용 · 실제 출금 없음", flush=True)
-    next_poll = 0
-    while True:
-        if time.monotonic() >= next_poll:
-            terminal.poll()
-            next_poll = time.monotonic() + 1
-        terminal.tag(reader.read())
+    args = parser.parse_args(argv)
+    if not 1 <= args.check_timeout <= 120:
+        parser.error("--check-timeout은 1~120초로 입력해 주세요.")
+    if not args.check_reader and not args.config:
+        parser.error("매장 연결에는 --config가 필요합니다. 배선만 검사하려면 --check-reader를 사용하세요.")
+    terminal = None
+    if not args.check_reader:
+        config = read_config(args.config, args.allow_local)
+        journal = Journal(Path(args.config).with_name("nfc-pending.private.json"), config)
+        terminal = Terminal(Client(config), journal, lambda text: print(text, flush=True))
+    reader = make_reader(args.reader)
+    try:
+        if args.check_reader:
+            check_reader(reader, args.check_timeout)
+            return
+        print("NFC 모의결제 단말기 · 시연용 카드 전용 · 실제 출금 없음", flush=True)
+        if hasattr(reader, "description"):
+            print(reader.description, flush=True)
+        print("카드를 1초 이상 떼고, 고객 결제 대기 후 다시 태그하세요.", flush=True)
+        next_poll = 0
+        while True:
+            if time.monotonic() >= next_poll:
+                terminal.poll()
+                next_poll = time.monotonic() + 1
+            terminal.tag(reader.read())
+    finally:
+        reader.close()
 
 
 if __name__ == "__main__":
@@ -250,6 +330,10 @@ if __name__ == "__main__":
     except (TerminalError, ImportError, OSError, ValueError, RuntimeError) as error:
         if isinstance(error, TerminalError):
             print(str(error), file=sys.stderr)
+        elif isinstance(error, ImportError):
+            print("리더 패키지가 없습니다. hardware/nfc/README.md에서 선택한 리더의 설치 방법과 가상환경을 확인해 주세요.", file=sys.stderr)
+        elif isinstance(error, PermissionError):
+            print("SPI/GPIO 권한이 없습니다. spi·gpio 그룹 추가 후 로그아웃하고 다시 접속해 주세요.", file=sys.stderr)
         else:
             print("연결 파일·Python 패키지·SPI 배선을 확인해 주세요. 승인 처리를 중단했습니다.", file=sys.stderr)
         sys.exit(1)

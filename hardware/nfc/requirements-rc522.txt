@@ -1,0 +1,4 @@
+# Raspberry Pi 4. Recommended: OS packages + venv --system-site-packages (README).
+# These constraints are for a standalone venv using pip instead.
+spidev>=3.6,<4
+RPi.GPIO>=0.7.1,<0.8
