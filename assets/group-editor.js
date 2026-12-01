@@ -1,5 +1,5 @@
-import {escapeText, notice} from "./common.js?v=20261130-v119";
-import {MAX_DEPTH, MAX_GROUPS, MAX_CHOICES} from "./choice-rules.js?v=20261130-v119";
+import {escapeText, notice} from "./common.js?v=20261201-v1181";
+import {MAX_DEPTH, MAX_GROUPS, MAX_CHOICES} from "./choice-rules.js?v=20261201-v1181";
 function newChoice() {return {id:crypto.randomUUID(),name:"",extra_price:0,children:[]};}
 function newGroup() {return {id:crypto.randomUUID(),name:"",required:true,choices:[newChoice(),newChoice()]};}
 function choiceHtml(choice,depth) {

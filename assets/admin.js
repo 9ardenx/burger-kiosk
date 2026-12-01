@@ -1,27 +1,25 @@
-import {franchiseView} from './franchise-ui.js?v=20261130-v119';
-import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261130-v119';
-import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261130-v119';
-import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261130-v119';
-import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261130-v119';
-import {hqSalesView} from './hq-sales-ui.js?v=20261130-v119';
-import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261130-v119';
-import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261130-v119';
-import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261130-v119';
-import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261130-v119';
-import {readDeviceStore,deviceRole,DEVICE_STORE_KEY} from './device-store.js?v=20261130-v119';
-import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261130-v119';
-import {handleVariantButton} from "./group-editor.js?v=20261130-v119";
-import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261130-v119";
-import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261130-v119";
-import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261130-v119";
-import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261130-v119';
-import {adList,adEditor} from './advertising-ui.js?v=20261130-v119';
-import {diningName} from './welcome.js?v=20261130-v119';
-import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261130-v119';
-import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261130-v119";
+import {franchiseView} from './franchise-ui.js?v=20261201-v1181';
+import {startNotifications,stopNotifications,logoutNotifications,notificationControls,notificationClick,clearOrderAlert} from './notifications.js?v=20261201-v1181';
+import {workspaceRoute,workspaceTabs,parentTab,directStores} from './workspace.js?v=20261201-v1181';
+import {workspaceBar,hqHomeView,hqAccountsView,hqStoreContext} from './workspace-ui.js?v=20261201-v1181';
+import {profileView,updateNamePreview} from './store-profile-ui.js?v=20261201-v1181';
+import {hqSalesView} from './hq-sales-ui.js?v=20261201-v1181';
+import {materialView,storeSupplyView,hqSupplyView} from './supply-ui.js?v=20261201-v1181';
+import {configureAccountAuth,rememberAccount,clearAccount,signInEmail,registerEmail,sendVerification,sendPasswordReset} from './account-client.js?v=20261201-v1181';
+import {accountLoginView,accountSettingsView,storeBar} from './accounts-ui.js?v=20261201-v1181';
+import {getStoreId,selectStore,beginLogout} from './backend.js?v=20261201-v1181';
+import {readDeviceStore,deviceRole,DEVICE_STORE_KEY} from './device-store.js?v=20261201-v1181';
+import {promotionView,promotionData,promotionPreview} from './promotions-ui.js?v=20261201-v1181';
+import {handleVariantButton} from "./group-editor.js?v=20261201-v1181";
+import {editorHtml,editorData,optionRow} from "./menu-editor.js?v=20261201-v1181";
+import {jpegForUpload,photoPosition} from "./menu-photo.js?v=20261201-v1181";
+import {categoryName,menuPicture,setCategories} from "./catalog.js?v=20261201-v1181";
+import {categoriesView,securityView,recoveryResult,resetView} from './settings-ui.js?v=20261201-v1181';
+import {adList,adEditor} from './advertising-ui.js?v=20261201-v1181';
+import {diningName} from './welcome.js?v=20261201-v1181';
+import {salesView,inventoryView,periodPreset} from './insights-ui.js?v=20261201-v1181';
+import {api, app, escapeText, money, itemsHtml, notice} from "./common.js?v=20261201-v1181";
 
-import {nfcView,nfcAction,clearNfcDownload} from './nfc-ui.js?v=20261130-v119';
-let nfcData=null;
 const tabs=document.querySelector('#tabs');
 const entryUrl=new URL(location.href);
 const initialDevice=readDeviceStore();
@@ -29,7 +27,7 @@ if(deviceRole(initialDevice)==='admin'&&!entryUrl.searchParams.has('store')){
   entryUrl.searchParams.set('store',String(initialDevice.storeId));entryUrl.searchParams.set('workspace','store');history.replaceState(null,'',entryUrl);
   for(const link of document.querySelectorAll('.mast a[href]')){const u=new URL(link.href);u.searchParams.set('store',String(initialDevice.storeId));link.href=u.href;}
 }
-window.addEventListener('storage',event=>{if((event.key===DEVICE_STORE_KEY||event.key===null)&&JSON.stringify(readDeviceStore())!==JSON.stringify(initialDevice)){beginLogout();stopNotifications();app.innerHTML='기기 설정이 변경되었습니다.';location.replace('./?v=20261130-v119');}});
+window.addEventListener('storage',event=>{if((event.key===DEVICE_STORE_KEY||event.key===null)&&JSON.stringify(readDeviceStore())!==JSON.stringify(initialDevice)){beginLogout();stopNotifications();app.innerHTML='기기 설정이 변경되었습니다.';location.replace('./?v=20261201-v1181');}});
 if(entryUrl.searchParams.has('unlock')){const token=beginLogout();void logoutNotifications(token);entryUrl.searchParams.delete('unlock');history.replaceState(null,'',entryUrl);}
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 let authSettings={enabled:false,legacy_enabled:true},identity=null,memberRecords={members:[],invitations:[]},franchises={stores:[]};
@@ -81,7 +79,6 @@ async function refreshPhotoPreview(form) {
 }
 function closeEditor(){promotionEdit=null;resetPreview();editor=null;adEdit=null;adDirty=false;adSequence++;inventoryEdit=null;materialEdit=null;ingredientEdit=null;supplyDetail=null;}
 function login(recovery=false,legacy=false) {
-  clearNfcDownload();
   stopNotifications();
   identity=null;
   freshLogin=true;
@@ -159,15 +156,14 @@ function render() {
   const title=workspace==='hq'?'본사 관리':isStaff()?'직원 주문 관리':'매장 운영';
   document.title=title+' · 버거 키오스크';
   const brand=document.querySelector('.brand');brand.lastChild.textContent=title;
-  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261130-v119');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
+  const brandUrl=new URL('admin.html',location.href);brandUrl.searchParams.set('v','20261201-v1181');if(workspace==='store'){brandUrl.searchParams.set('workspace','store');brandUrl.searchParams.set('store',String(getStoreId()));}brand.href=brandUrl.href;
   document.querySelector('.header-link').hidden=workspace==='hq';
   if(workspace==='store'&&identity?.stores.find(s=>s.id===getStoreId())?.setup_required){
     tabs.innerHTML='<button class="logout" data-act="logout">로그아웃</button>';document.querySelector('.header-link').hidden=true;
     app.innerHTML=`<div class="first-store-setup"><p class="muted">${escapeText(identity.email)}</p>${profileView(storeDetails,identity.platform_role==='HQ',true)}</div>`;setRequestState(busy);return;
   }
-  tabs.innerHTML=Object.entries(workspaceTabs(identity??{legacy:true},workspace)).filter(([id])=>(id!=='nfc'||!identity?.legacy)&&(authSettings.enabled||!['accounts','storeinfo'].includes(id))&&(!isStaff()||id==='orders')).map(([id,name])=>`<button data-tab="${id}" aria-pressed="${(workspace==='hq'?parentTab(current):current)===id}">${name}</button>`).join('')+'<button class="logout" data-act="logout">로그아웃</button>';
+  tabs.innerHTML=Object.entries(workspaceTabs(identity??{legacy:true},workspace)).filter(([id])=>(authSettings.enabled||!['accounts','storeinfo'].includes(id))&&(!isStaff()||id==='orders')).map(([id,name])=>`<button data-tab="${id}" aria-pressed="${(workspace==='hq'?parentTab(current):current)===id}">${name}</button>`).join('')+'<button class="logout" data-act="logout">로그아웃</button>';
   app.innerHTML=current==='hqsales'?hqSalesView(hqReport,hqPeriod,hqStores):current==='storeinfo'?profileView(storeDetails,identity?.platform_role==='HQ',identity?.stores.find(s=>s.id===getStoreId())?.setup_required===1):current==='franchise'?franchiseView(franchises):current==='accounts'?accountSettingsView(identity,memberRecords,getStoreId()):current==='promotions'?promotionView(promotions,menu,promotionEdit):current==='sales'?salesView(sales,salesPeriod):current==='inventory'?inventoryView(inventory,inventoryEdit,inventoryFilter):current==='ads'?(adEdit?adEditor(adEdit.item):adList(advertising.items)):current==='categories'?categoriesView(categoryDraft,menu,categoriesDirty()):current==='security'?securityView(security):current==="menu"?menuView():ordersView();
-  if(current==='nfc')app.innerHTML=nfcView(nfcData);
   if(current==='materials')app.innerHTML=materialView(materials,materialEdit);
   if(current==='supplies')app.innerHTML=storeSupplyView(supplyData,materials.items,supplyKey,supplyDetail,receiptKey);
   if(current==='hqsupply')app.innerHTML=hqSupplyView(supplyData,ingredientEdit,supplyDetail,receiptKey);
@@ -178,7 +174,7 @@ function render() {
     if(workspace==='store')app.insertAdjacentHTML('afterbegin',storeBar(identity,getStoreId()));
     else if(['accounts','storeinfo'].includes(current))app.insertAdjacentHTML('afterbegin',hqStoreContext(identity,getStoreId(),current));
     app.insertAdjacentHTML('afterbegin',workspaceBar(identity,workspace,getStoreId(),current));
-    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261130-v119" data-kiosk-settings>이 기기 매장·용도 설정</a></p>');
+    if(!identity.legacy&&(identity.platform_role==='HQ'||!isStaff()))app.insertAdjacentHTML('afterbegin','<p style="text-align:right"><a class="text-btn" href="./setup.html?v=20261201-v1181" data-kiosk-settings>이 기기 매장·용도 설정</a></p>');
   }
   if(current==="orders")patchOrders();
   if(current==='promotions'&&promotionEdit)promotionPreview(app.querySelector('#promotion-editor'),menu);
@@ -203,7 +199,6 @@ async function refresh() {
     startNotifications({account:identity,store:getStoreId(),active:workspace==='store'&&!identity.stores.find(s=>s.id===getStoreId())?.setup_required,onOrders:()=>{if(current==='orders'&&!busy)void refreshOrders().catch(error=>notice(error.message));},onAuthError:()=>{login();notice('계정 또는 매장 권한을 다시 확인해 주세요.');}});
   }
   if(['hqhome','hqaccounts','franchise'].includes(current)){franchises=await api('/api/account/stores');render();return;}
-  if(current==='nfc'){nfcData=await api('/api/admin/nfc');render();return;}
   if(current==='materials'){materials=await api('/api/admin/ingredients');render();return;}
   if(current==='supplies'){const [orders,stock]=await Promise.all([api('/api/admin/supply?'+new URLSearchParams(supplyFilter)),api('/api/admin/ingredients')]);supplyData=orders;materials=stock;render();return;}
   if(current==='hqsupply'){supplyData=await api('/api/account/supply?'+new URLSearchParams(supplyFilter));render();return;}
@@ -252,7 +247,7 @@ function openCancel(id) {
   const order=orders.find(o=>o.id===id);if(!order||pendingOrders.has(id))return;
   if(order.refund?.status==='PENDING'){void advanceOrder(id,order.status,null,false,true);return;}
   if(!nextLabels[order.status]&&!(order.status==='COMPLETED'&&order.payment?.mode==='toss_test'))return;
-  if(!['demo','toss_test','nfc_test'].includes(order.payment?.mode)){notice('지원하는 테스트 결제 주문만 취소할 수 있습니다.');return;}
+  if(!['demo','toss_test'].includes(order.payment?.mode)){notice('지원하는 테스트 결제 주문만 취소할 수 있습니다.');return;}
   cancelDialog.innerHTML=`<form id="admin-cancel-form" class="dialog-body" data-order-id="${id}" data-expected="${order.status}">
     <h2 id="admin-cancel-title">${String(order.number).padStart(3,'0')}번 주문 직권취소</h2>
     <p class="muted">${money(order.total)} ${order.payment.mode==='toss_test'?'토스 테스트':'모의'} 결제를 전액 취소합니다. 실제 출금·환불은 없습니다. 취소 확인 중에는 조리 상태를 변경할 수 없습니다.</p>
@@ -306,7 +301,6 @@ document.addEventListener("submit",event=>{
     }).finally(()=>{delete form.dataset.pending;form.inert=false;});return;
   }
   act(async()=>{
-    if(current==='nfc'&&await nfcAction(event,refresh))return;
     const data=new FormData(form);
     if(form.id==='open-direct-store'){selectStore(Number(data.get('store')),'orders','store');return;}
     if(form.id==='ingredient-editor'){const id=form.dataset.id;await api('/api/account/supply/ingredients'+(id?'/'+id:''),{key:data.get('key'),name:data.get('name'),active:data.has('active'),revision:Number(form.dataset.revision),...(id?{}:{unit:data.get('unit'),pack_label:data.get('pack_label'),pack_size:Number(data.get('pack_size'))})});ingredientEdit=null;await refresh();notice('공급 재료를 저장했습니다.');return;}
@@ -375,7 +369,6 @@ document.addEventListener("submit",event=>{
   });
 });
 document.addEventListener("click",event=>{
-  if(current==='nfc'&&event.target.closest('[data-nfc-revoke],[data-nfc-refresh],[data-nfc-download],[data-nfc-card]')){void act(()=>nfcAction(event,refresh));return;}
   const b=event.target.closest("button");
   if(b&&!busy){
     if(notificationClick(b))return;
@@ -500,7 +493,6 @@ act(async()=>{
 },true);
 
 document.addEventListener("change",event=>{
-  if(current==='nfc'&&event.target.matches('[data-nfc-enabled]')){void act(()=>nfcAction(event,refresh));return;}
   if(event.target.id==='supply-status'){act(async()=>{supplyFilter={status:event.target.value,page:0};await refresh();});return;}
   if(event.target.id==='account-store'){
     if(busy){event.target.value=String(getStoreId());return;}
@@ -538,4 +530,4 @@ document.addEventListener('input',event=>{
 document.addEventListener('input',event=>{const form=event.target.closest('#promotion-editor');if(form)promotionPreview(form,menu);});
 
 for(const type of ['input','change'])document.addEventListener(type,event=>{const form=event.target.closest('#create-store,#store-profile');if(form)updateNamePreview(form);});
-import {openReceipt} from './receipt-link.js?v=20261130-v119';
+import {openReceipt} from './receipt-link.js?v=20261201-v1181';

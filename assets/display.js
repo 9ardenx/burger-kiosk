@@ -1,5 +1,5 @@
-import {api,beginLogout} from './backend.js?v=20261130-v119';
-import {readDeviceStore,deviceRole,deviceEntry,DEVICE_STORE_KEY} from './device-store.js?v=20261130-v119';
+import {api,beginLogout} from './backend.js?v=20261201-v1181';
+import {readDeviceStore,deviceRole,deviceEntry,DEVICE_STORE_KEY} from './device-store.js?v=20261201-v1181';
 const binding=readDeviceStore(),board=document.querySelector('.display-board'),message=document.querySelector('#display-message'),status=document.querySelector('#display-status');
 let snapshot=null,lastSuccess=0,pending=false,stopped=false,timer,page=0,announced=new Map();
 const current=()=>JSON.stringify(readDeviceStore())===JSON.stringify(binding);
@@ -32,7 +32,7 @@ async function refresh(){
   else if(!lastSuccess)fail('매장 서버에 연결하지 못했습니다. 연결되면 자동으로 다시 표시합니다.');
  }finally{pending=false;if(!stopped)timer=setTimeout(refresh,3000);}
 }
-if(deviceRole(binding)!=='display'){board.hidden=true;message.textContent='점주가 매장과 전광판 용도를 먼저 설정해 주세요.';const a=document.createElement('a');a.href='./setup.html?v=20261130-v119';a.textContent=' 기기 설정으로 이동';message.append(a);}
+if(deviceRole(binding)!=='display'){board.hidden=true;message.textContent='점주가 매장과 전광판 용도를 먼저 설정해 주세요.';const a=document.createElement('a');a.href='./setup.html?v=20261201-v1181';a.textContent=' 기기 설정으로 이동';message.append(a);}
 else{
  beginLogout();const url=new URL(location.href);url.searchParams.set('store',String(binding.storeId));url.hash='';history.replaceState(null,'',url);
  document.querySelector('#display-store').textContent=binding.storeName;void refresh();

@@ -4,3 +4,5 @@
 /* Keep long Korean field labels intact, and compact the paper copy. */
 .statement dl{grid-template-columns:max-content minmax(0,1fr)}
 @media print{.statement{font-size:11pt;line-height:1.35}.statement h1{font-size:18pt}.statement h2{font-size:13pt;margin:14px 0 8px}.statement dl{gap:6px 16px}.statement .receipt-line{padding:12px 0}.statement .total{margin:12px 0;padding:12px 0}.statement footer{margin-top:16px;font-size:10pt}.statement .info-note{padding:12px}}
+
+.receipt-return{display:inline-block;margin-bottom:16px;text-decoration:none}@media print{.receipt-return{display:none!important}}

@@ -1,9 +1,17 @@
-import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261130-v119';
-import {getStoreId} from './backend.js?v=20261130-v119';
+import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261201-v1181';
+import {getStoreId} from './backend.js?v=20261201-v1181';
+import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181';
 const params=new URL(location.href).searchParams,id=params.get('order'),token=location.hash.slice(1);
-const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261130-v119');
+const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261201-v1181');
 if(params.get('from')==='admin'){back.searchParams.set('workspace','store');back.hash='orders';}
 document.querySelector('#back').href=back.href;
+const customer=params.get('from')!=='admin';
+document.querySelector('#receipt-return').href=back.href;
+document.querySelector('#receipt-return').textContent=customer?'처음으로':'주문 현황으로';
+if(customer){
+ clearCustomerSession(getStoreId());
+ installIdleReturn(()=>location.replace(back.href));
+}
 const date=v=>{if(!v)return '정보 없음';const d=new Date(v.includes('T')?v:v.replace(' ','T')+'Z');return Number.isNaN(d.getTime())?'정보 없음':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});};
 const field=(label,value)=>`<dt>${escapeText(label)}</dt><dd>${escapeText(value??'정보 없음')}</dd>`;
 async function load(){
