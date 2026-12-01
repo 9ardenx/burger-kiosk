@@ -1,11 +1,11 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261201-v1181';
-import {evaluateGroups} from "./choice-rules.js?v=20261201-v1181";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261201-v1181";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261201-v1181";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261201-v1181';
-import {buildAdSlides} from './ad-slides.js?v=20261201-v1181';
-import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181';
-import {customerFullscreen} from './kiosk-app.js?v=20261201-v1181';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261201-v1181-r2';
+import {evaluateGroups} from "./choice-rules.js?v=20261201-v1181-r2";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261201-v1181-r2";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261201-v1181-r2";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261201-v1181-r2';
+import {buildAdSlides} from './ad-slides.js?v=20261201-v1181-r2';
+import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181-r2';
+import {customerFullscreen} from './kiosk-app.js?v=20261201-v1181-r2';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
@@ -14,6 +14,7 @@ let state;
 try { state = {...defaults(), ...JSON.parse(sessionStorage.getItem(storageKey))}; }
 catch { state = defaults(); }
 let menu = [], mode = "demo", clientKey = "", order = null, busy = false;
+let customerIdle;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let ads=[],adCatalog=[],adIndex=0,adPaused=reducedMotion.matches,adElapsed=0,adLastTick=performance.now(),adAnimation=null;
 const AD_INTERVAL=10000;
@@ -51,6 +52,7 @@ const button = (action, text, primary = true, disabled = false) =>
   `<button class="${primary?"primary":"secondary"}" data-action="${action}" ${disabled?"disabled":""}>${text}</button>`;
 
 function go(page) {
+  customerIdle?.touch();
   if(['menu','cart','review'].includes(page)&&!validDining()&&!state.orderId)page='welcome';
   if(page==='welcome'){adIndex=0;resetAdClock();}
   state.page = page;
@@ -268,7 +270,7 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261201-v1181');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261201-v1181-r2');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,
@@ -313,7 +315,7 @@ document.addEventListener('change',event=>{
   if(!Number.isInteger(quantity)||quantity<1||quantity>999){input.value=String(state.cart[i].quantity);notice(quantityMessage);return;}
   void run(async()=>{await leaveCheckout();state.cart[i].quantity=quantity;invalidateOrder();go('cart');});
 });
-installIdleReturn(()=>{
+customerIdle=installIdleReturn(()=>{
   if(state.page!=='welcome'||state.cart.length)resetCustomer();
 },{protected:()=>busy||state.page==='pending'||!!state.callback});
 window.addEventListener('pageshow',event=>{if(event.persisted&&!sessionStorage.getItem(storageKey))resetCustomer();});
@@ -423,4 +425,4 @@ setInterval(()=>{
 },250);
 document.addEventListener('visibilitychange',resetAdClock);
 reducedMotion.addEventListener('change',event=>{if(event.matches){adPaused=true;resetAdClock();const b=document.querySelector('[data-action=ad-pause]');if(b){b.setAttribute('aria-label','광고 자동 재생');b.setAttribute('aria-pressed','true');}if(adAnimation)paintAd();}});
-import {openReceipt} from './receipt-link.js?v=20261201-v1181';
+import {openReceipt} from './receipt-link.js?v=20261201-v1181-r2';

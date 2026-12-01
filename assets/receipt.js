@@ -1,8 +1,8 @@
-import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261201-v1181';
-import {getStoreId} from './backend.js?v=20261201-v1181';
-import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181';
+import {api,app,escapeText,money,itemsHtml,notice} from './common.js?v=20261201-v1181-r2';
+import {getStoreId} from './backend.js?v=20261201-v1181-r2';
+import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181-r2';
 const params=new URL(location.href).searchParams,id=params.get('order'),token=location.hash.slice(1);
-const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261201-v1181');
+const back=new URL(params.get('from')==='admin'?'admin.html':'index.html',location.href);back.searchParams.set('store',String(getStoreId()));back.searchParams.set('v','20261201-v1181-r2');
 if(params.get('from')==='admin'){back.searchParams.set('workspace','store');back.hash='orders';}
 document.querySelector('#back').href=back.href;
 const customer=params.get('from')!=='admin';

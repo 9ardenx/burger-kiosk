@@ -1,14 +1,14 @@
-import {api,beginLogout} from './backend.js?v=20261201-v1181';
-import {configureAccountAuth,signInInvitation,signInEmail,registerEmail,rememberAccount,accountToken,setInitialPassword,sendPasswordReset} from './account-client.js?v=20261201-v1181';
-import {invitationLink} from './invitation-link.js?v=20261201-v1181';
-import {app,escapeText as esc,notice} from './common.js?v=20261201-v1181';
+import {api,beginLogout} from './backend.js?v=20261201-v1181-r2';
+import {configureAccountAuth,signInInvitation,signInEmail,registerEmail,rememberAccount,accountToken,setInitialPassword,sendPasswordReset} from './account-client.js?v=20261201-v1181-r2';
+import {invitationLink} from './invitation-link.js?v=20261201-v1181-r2';
+import {app,escapeText as esc,notice} from './common.js?v=20261201-v1181-r2';
 const context=invitationLink(location.href),pendingKey='burger-kiosk.invitation.pending.v116';
 let invite=null,busy=false,mode=context.code?'link':'login',passwordPending=false;
 // The one-time code stays in memory, not browser history or storage.
-const clean=new URL('join.html',location.href);clean.searchParams.set('v','20261201-v1181');if(context.id)clean.searchParams.set('invite',context.id);history.replaceState(null,'',clean);
+const clean=new URL('join.html',location.href);clean.searchParams.set('v','20261201-v1181-r2');if(context.id)clean.searchParams.set('invite',context.id);history.replaceState(null,'',clean);
 const saved=()=>{try{return JSON.parse(sessionStorage.getItem(pendingKey));}catch{return null;}};
 function render(){
- if(!invite){app.innerHTML='<section class="panel"><h1>초대메일에서 가입을 시작해 주세요</h1><p>본사 또는 점주가 보낸 메일의 링크를 누르면 이메일 인증과 계정 가입을 진행할 수 있습니다.</p><p>메일이 없다면 받은편지함과 스팸함을 확인하고, 초대한 관리자에게 재발송을 요청해 주세요.</p><a class="primary" href="./admin.html?v=20261201-v1181">기존 계정 로그인</a></section>';return;}
+ if(!invite){app.innerHTML='<section class="panel"><h1>초대메일에서 가입을 시작해 주세요</h1><p>본사 또는 점주가 보낸 메일의 링크를 누르면 이메일 인증과 계정 가입을 진행할 수 있습니다.</p><p>메일이 없다면 받은편지함과 스팸함을 확인하고, 초대한 관리자에게 재발송을 요청해 주세요.</p><a class="primary" href="./admin.html?v=20261201-v1181-r2">기존 계정 로그인</a></section>';return;}
  const label=invite.role==='OWNER'?'점주':'직원',heading=passwordPending?'로그인 비밀번호 설정':mode==='reset'?'비밀번호 찾기':mode==='signup'?'계정 가입':mode==='link'?'초대받은 이메일 확인':'초대받은 계정으로 로그인';
  app.innerHTML=`<section class="panel"><p class="steps-note">${label} 초대 · 이메일 확인 · ${invite.role==='OWNER'?'매장 설정':'주문 관리'}</p><h1>${heading}</h1><div class="invite-store"><span>초대한 매장</span><strong>${esc(invite.store.name)}</strong><span>${label} 권한</span></div>
  <p>${passwordPending?'이메일 인증이 완료되었습니다. 다음부터 사용할 비밀번호를 정해 주세요.':mode==='link'?'초대메일을 받은 이메일 주소를 직접 입력해 주세요. 메일 링크로 이메일 인증과 가입을 함께 진행합니다.':mode==='reset'?'가입한 이메일로 비밀번호 재설정 링크를 요청합니다.':'초대받은 이메일로 로그인하면 해당 매장에 연결됩니다.'}</p>
@@ -22,7 +22,7 @@ function render(){
 }
 async function finish(){
  const result=await api('/api/account/accept-invitation',{id:context.id});sessionStorage.removeItem(pendingKey);
- const url=new URL('admin.html',location.href);url.searchParams.set('store',result.store.id);url.searchParams.set('workspace','store');url.searchParams.set('v','20261201-v1181');url.hash=result.role==='OWNER'?'storeinfo':'orders';location.replace(url.href);
+ const url=new URL('admin.html',location.href);url.searchParams.set('store',result.store.id);url.searchParams.set('workspace','store');url.searchParams.set('v','20261201-v1181-r2');url.hash=result.role==='OWNER'?'storeinfo':'orders';location.replace(url.href);
 }
 async function run(task){if(busy)return;busy=true;app.inert=true;notice();try{await task();}catch(error){notice(error.message);}finally{busy=false;app.inert=false;}}
 document.addEventListener('submit',event=>{if(event.target.id!=='join-form')return;event.preventDefault();const form=event.target,data=new FormData(form);void run(async()=>{
