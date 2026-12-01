@@ -1,6 +1,6 @@
 // Workspace is navigation only. Every API still verifies the server-side role.
 export const hqTabs={hqhome:'본사 관리',hqsales:'통합 매출',hqsupply:'본사 발주 취합',franchise:'가맹점 관리',hqaccounts:'계정 관리'};
-export const storeTabs={orders:'주문 현황',sales:'매출 분석',inventory:'재고 관리',materials:'재료 재고',supplies:'재료 발주·입고',menu:'메뉴 관리',categories:'분류 관리',ads:'광고 관리',promotions:'할인 관리',storeinfo:'매장 정보',accounts:'계정 관리',nfc:'NFC 모의결제'};
+export const storeTabs={orders:'주문 현황',sales:'매출 분석',inventory:'재고 관리',materials:'재료 재고',supplies:'재료 발주·입고',menu:'메뉴 관리',categories:'분류 관리',ads:'광고 관리',promotions:'할인 관리',storeinfo:'매장 정보',accounts:'계정 관리'};
 export const directStores=account=>(account?.stores??[]).filter(s=>s.membership_role==='OWNER');
 export function workspaceRoute(account,{workspace,tab,storeId,freshLogin=false}={}){
  const hq=account?.platform_role==='HQ',stores=account?.stores??[];

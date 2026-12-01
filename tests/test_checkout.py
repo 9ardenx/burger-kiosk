@@ -26,6 +26,15 @@ class CheckoutTests(unittest.TestCase):
         with connection(self.path, write=True) as db:
             return orders.create_order(db, "customer", self.cart)
 
+    def test_quantity_999_boundary(self):
+        self.cart['items'][0]['quantity'] = 999
+        self.assertEqual(self.create()['total'], 999 * 6000)
+        for quantity in [1000, 0, -1, 1.5, '999']:
+            self.cart['key'] = uuid4().hex
+            self.cart['items'][0]['quantity'] = quantity
+            with self.assertRaises(Problem):
+                self.create()
+
     def attempt(self, oid, outcome="success", key=None):
         with connection(self.path, write=True) as db:
             return payments.begin(db, self.gateway, oid, "customer", {

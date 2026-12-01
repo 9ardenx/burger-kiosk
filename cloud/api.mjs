@@ -4,7 +4,7 @@ import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
 import {receiptInsert,receiptLink,readReceipt} from './receipts.mjs';
 import {refundToss} from './refunds.mjs';
 import {pairDisplay,displayOrders} from './display.mjs';
-import {nfcPublic,nfcAdmin,pollNfc,tagNfc,beginNfc,resolveNfc} from './nfc.mjs';
+import {resolveNfc} from './nfc.mjs';
 import {notificationConfig,notificationEvents,subscribePush,pushStatus,unsubscribePush,testPush,scheduleNotifications} from './notifications.mjs';
 import {storeProfile,saveStoreProfile} from './store-profile.mjs';
 import {hqSales} from './hq-sales.mjs';
@@ -106,7 +106,7 @@ async function createOrder(db,customer,body) {
   const menus=await catalog(db,true,true);
   let total=0;
   const lines=cart.map(line=>{
-    check(line && Number.isInteger(line.quantity) && line.quantity>=1 && line.quantity<=99,"수량을 확인해 주세요.");
+    check(line && Number.isInteger(line.quantity) && line.quantity>=1 && line.quantity<=999,"한 항목은 최대 999개까지 주문할 수 있습니다. 그 이상은 점주에게 문의해 주세요.");
     const menu=menus.find(m=>m.id===line.menu_id);
     check(menu && !menu.is_sold_out,`${menu?.name || "메뉴"} 품절 · 장바구니를 수정해 주세요.`,409,"CART_CHANGED");
     check(Array.isArray(line.options) && line.options.length<=20 &&
@@ -328,7 +328,7 @@ async function adminRoute(db,env,path,request,body,ctx) {
   if(['/api/admin/security','/api/admin/password','/api/admin/recovery-code'].includes(path))check(actor.legacy,'이메일 계정의 비밀번호 복구를 이용해 주세요.',403,'ACCOUNT_LOGIN_REQUIRED');
   if(path==='/api/admin/promotions')return body?savePromotions(db,body):promotionState(db);
   if(path==='/api/admin/display-devices'&&body)return pairDisplay(db,actor,body);
-  if(path==='/api/admin/nfc')return nfcAdmin(db,actor,body);
+  if(path==='/api/admin/nfc')throw new Problem('NFC 시연 기능이 종료되었습니다. 토스 테스트 결제를 이용해 주세요.',410,'NFC_RETIRED');
   if(path==='/api/admin/display-devices/revoke'&&body)return pairDisplay(db,actor,body,true);
   if(path==='/api/admin/ingredients'&&!body)return ingredientInventory(db);
   const ingredientMatch=path.match(/^\/api\/admin\/ingredients\/(\d+)$/);
@@ -422,12 +422,11 @@ async function dispatch(request,env,path,ctx) {
   const store=await resolveStore(db,request);db=storeDb(db,store.id);
   if(path.startsWith("/api/admin/"))return adminRoute(db,env,path,request,body,ctx);
   if(path==='/api/display/orders'&&body)return displayOrders(db,body);
-  if(path==='/api/nfc/poll'&&body)return pollNfc(db,body);
-  if(path==='/api/nfc/tag'&&body){const result=await tagNfc(db,body);if(result.status==='APPROVED')await scheduleNotifications(db,env,ctx,store.id,true);return result;}
+  if(path.startsWith('/api/nfc/'))throw new Problem('NFC 시연 기능이 종료되었습니다.',410,'NFC_RETIRED');
   const receipt=path.match(/^\/api\/receipts\/([a-f0-9]{32})$/);
   if(receipt&&body)return readReceipt(db,receipt[1],body);
   if(path==='/api/ads'&&!body)return adState(db,true);
-  if(path==="/api/menu" && !body)return {store,menu:await catalog(db,true,true),categories:(await categoryState(db)).items,...paymentConfig(env),nfc:await nfcPublic(db),server_time:(await db.prepare("SELECT unixepoch('now')*1000 AS now").first()).now};
+  if(path==="/api/menu" && !body)return {store,menu:await catalog(db,true,true),categories:(await categoryState(db)).items,...paymentConfig(env),server_time:(await db.prepare("SELECT unixepoch('now')*1000 AS now").first()).now};
   const token=request.headers.get("X-Kiosk-Session");
   check(validKey(token),"고객 세션을 확인해 주세요.",401);
   const customer=await digest(token);
@@ -440,9 +439,7 @@ async function dispatch(request,env,path,ctx) {
     const previous=await readOrder(db,m[1],customer);
     check(previous.status!=='CANCELLED','취소한 주문입니다. 메뉴를 다시 선택해 주세요.',409,'ORDER_CANCELLED');
     if(previous.payment?.status==='PENDING'||previous.number!==null)return previous;
-    if(body.method==='nfc_test'){
-      check(validKey(body.key),'결제 요청을 확인해 주세요.');await beginNfc(db,customer,m[1],(await digest(m[1]+'/'+body.key)).slice(0,32),body.terminal_id);return readOrder(db,m[1],customer);
-    }
+    check(body.method!=='nfc_test','NFC 시연 기능이 종료되었습니다. 새로고침 후 토스 테스트 결제를 이용해 주세요.',410,'NFC_RETIRED');
     if(paymentConfig(env).mode!=='demo'){
       check(validKey(body.key),'결제 요청을 확인해 주세요.');
       check(body.checkout_version==='v115','결제 화면이 업데이트되었습니다. 새로고침 후 다시 시도해 주세요.',409,'CLIENT_UPDATE_REQUIRED');

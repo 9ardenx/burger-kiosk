@@ -39,7 +39,7 @@ def quote_item(db, line):
     if not isinstance(line, dict):
         raise Problem("장바구니 항목을 확인해 주세요.")
     menu_id = integer(line.get("menu_id"), 1, 2**31-1, "메뉴")
-    quantity = integer(line.get("quantity"), 1, 99, "수량")
+    quantity = integer(line.get("quantity"), 1, 999, "수량 (한 항목 최대 999개, 그 이상은 점주에게 문의해 주세요)")
     item = db.execute("SELECT * FROM menu WHERE id=?", (menu_id,)).fetchone()
     if not item or item["is_sold_out"]:
         name = item["name"] if item else "선택한 메뉴"
