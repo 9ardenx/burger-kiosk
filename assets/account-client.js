@@ -29,7 +29,7 @@ export async function registerEmail(email,password){
 }
 export async function sendVerification(email,password){const user=await signInEmail(email,password);await provider('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:user.idToken});}
 export async function sendPasswordReset(email){
- try{await provider('sendOobCode',{requestType:'PASSWORD_RESET',email:email.trim(),continueUrl:'https://9ardenx.github.io/burger-kiosk/admin.html?v=20261201-v1181-r2'});}
+ try{await provider('sendOobCode',{requestType:'PASSWORD_RESET',email:email.trim(),continueUrl:'https://9ardenx.github.io/burger-kiosk/admin.html?v=20261202-v1182'});}
  catch(e){if(e.providerCode!=='EMAIL_NOT_FOUND')throw e;}
 }
 export async function accountToken(){

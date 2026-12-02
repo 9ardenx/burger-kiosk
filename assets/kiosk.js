@@ -1,11 +1,12 @@
-import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261201-v1181-r2';
-import {evaluateGroups} from "./choice-rules.js?v=20261201-v1181-r2";
-import {labels, menuPicture, setCategories} from "./catalog.js?v=20261201-v1181-r2";
-import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261201-v1181-r2";
-import {welcomeView,heroView,diningName} from './welcome.js?v=20261201-v1181-r2';
-import {buildAdSlides} from './ad-slides.js?v=20261201-v1181-r2';
-import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261201-v1181-r2';
-import {customerFullscreen} from './kiosk-app.js?v=20261201-v1181-r2';
+import {paymentDeadline,archivePayment,drainPaymentRecovery} from './payment-recovery.js?v=20261202-v1182';
+import {priceHtml,promotionNote,setPriceClock,tickDiscounts} from './promotion-price.js?v=20261202-v1182';
+import {evaluateGroups} from "./choice-rules.js?v=20261202-v1182";
+import {labels, menuPicture, setCategories} from "./catalog.js?v=20261202-v1182";
+import {api, app, money, escapeText, itemsHtml, notice} from "./common.js?v=20261202-v1182";
+import {welcomeView,heroView,diningName} from './welcome.js?v=20261202-v1182';
+import {buildAdSlides} from './ad-slides.js?v=20261202-v1182';
+import {clearCustomerSession,installIdleReturn} from './customer-session.js?v=20261202-v1182';
+import {customerFullscreen} from './kiosk-app.js?v=20261202-v1182';
 
 const requestedStore=new URL(location.href).searchParams.get('store')??'1';
 const storageKey = 'burger-kiosk-session-v1'+(requestedStore==='1'?'':'.'+requestedStore);
@@ -14,7 +15,7 @@ let state;
 try { state = {...defaults(), ...JSON.parse(sessionStorage.getItem(storageKey))}; }
 catch { state = defaults(); }
 let menu = [], mode = "demo", clientKey = "", order = null, busy = false;
-let customerIdle;
+let customerIdle,expiring=false,generation=0;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let ads=[],adCatalog=[],adIndex=0,adPaused=reducedMotion.matches,adElapsed=0,adLastTick=performance.now(),adAnimation=null;
 const AD_INTERVAL=10000;
@@ -218,7 +219,7 @@ function resultView() {
     <p class="dining-summary">${diningName(order.dining_type)} 주문</p>${itemsHtml(order.items)}<div class="total"><span>결제할 금액</span><strong>${money(order.total)}</strong></div>
     ${paymentNote()}${order.payment?.notice?`<p class="info-note">${escapeText(order.payment.notice)}</p>`:""}${failed?demoSelect():""}<div class="actions">${failed?button("edit","장바구니 수정",false):""}
     ${button(failed?"retry":"resume",failed?"다시 결제":order.payment?.has_key||order.payment?.needs_reconcile||state.callback?"결과 다시 확인":"결제창 열기")}</div>
-    ${failed?'<div class="checkout-exits"><button class="text-btn" data-action="cancel-order">주문 전체 취소</button></div>':button('cancel-payment','결제 중단',false)}</section></div>`;
+    ${failed?'<div class="checkout-exits"><button class="text-btn" data-action="cancel-order">주문 전체 취소</button></div>':button('cancel-payment','결제 중단',false)+'<p class="muted">결제 대기는 시작 후 10분까지 유지됩니다.</p>'}</section></div>`;
 }
 function render() {
   adAnimation?.cancel();adAnimation=null;
@@ -234,6 +235,9 @@ function render() {
   if(['menu','cart'].includes(state.page))app.insertAdjacentHTML('afterbegin',`<div class="dining-toolbar"><span>이용 방식 <strong>${diningName(state.diningType)}</strong></span><button class="text-btn" data-action="change-dining">매장·포장 변경</button></div>`);
 }
 function applyOrder(record) {
+  if(record.number==null&&record.payment?.status==='FAILED'&&record.payment.expired){resetCustomer();notice('결제 대기 10분이 지나 처음 화면으로 돌아왔습니다.');return;}
+  if(record.payment?.status==='PENDING')state.paymentDeadline=paymentDeadline(record);
+  else {state.paymentDeadline=null;state.callback=null;}
   state.diningType=record.dining_type??null;
   if(record.status==='CANCELLED'&&record.cancelled_by==='admin'){order=record;state.orderId=record.id;go('cancelled');return;}
   if(record.status==="CANCELLED"){invalidateOrder();go(count()?"cart":"menu");return;}
@@ -270,23 +274,25 @@ async function openGateway() {
   }
   const attempt=order.payment.id;
   const payment=window.TossPayments(clientKey).payment({customerKey:window.TossPayments.ANONYMOUS});
-  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261201-v1181-r2');
+  const callback=new URL('./payment-return.html',location.href);callback.searchParams.set('store',requestedStore);callback.searchParams.set('attempt',attempt);callback.searchParams.set('v','20261202-v1182');
   const returnUrl=callback.href;
   try {
     await payment.requestPayment({method:"CARD",amount:{currency:"KRW",value:order.total},orderId:attempt,
       orderName:order.items[0].name.slice(0,100),successUrl:returnUrl,failUrl:returnUrl+"&failed=1"});
   } catch(error) {
     if(error.code==="USER_CANCEL" || error.code==="PAY_PROCESS_CANCELED") {
-      applyOrder(await api("/api/payments/"+attempt,{cancel:true}));
+      const record=await api("/api/payments/"+attempt,{cancel:true});if(state.paymentId===attempt)applyOrder(record);
     } else throw error;
   }
 }
 async function resume() {
+  if(await expirePending())return;
+  const active=state.paymentId;
   if(state.callback) {
     const {attempt, data}=state.callback;
     const record=await api("/api/payments/"+attempt,data);
-    state.callback=null;applyOrder(record);
-  } else if(order.payment.has_key||order.payment.needs_reconcile) applyOrder(await api("/api/payments/"+order.payment.id,{}));
+    if(state.paymentId===active){state.callback=null;applyOrder(record);}
+  } else if(order.payment.has_key||order.payment.needs_reconcile){const record=await api("/api/payments/"+active,{});if(state.paymentId===active)applyOrder(record);}
   else await openGateway();
 }
 async function recover(error) {
@@ -299,16 +305,36 @@ async function recover(error) {
 }
 async function run(task) {
   if(busy) return;
-  busy=true;notice();app.inert=true;app.setAttribute("aria-busy","true");
+  const started=generation;busy=true;notice();app.inert=true;app.setAttribute("aria-busy","true");
   try {await task();}
-  catch(error){try {await recover(error);} catch(second) {notice(second.message);} }
-  finally {busy=false;app.inert=false;app.removeAttribute("aria-busy");}
+  catch(error){if(started!==generation)return;try {await recover(error);} catch(second) {notice(second.message);} }
+  finally {if(started===generation){busy=false;app.inert=false;app.removeAttribute("aria-busy");}}
 }
 function resetCustomer(){
+  generation++;busy=false;app.inert=false;app.removeAttribute("aria-busy");
   dialog.close();categoryFilter='all';state=defaults();order=null;
   clearCustomerSession(requestedStore);notice();go('welcome');
   void refreshShelf();
 }
+async function expirePending(){
+ if(expiring||state.page!=='pending'||!state.paymentDeadline||Date.now()<state.paymentDeadline)return false;
+ expiring=true;const snapshot=structuredClone(state),active=state.paymentId;
+ try{
+  // Save before releasing the customer screen, including a callback not yet delivered.
+  archivePayment(requestedStore,snapshot);
+  let record;
+  try{record=await api('/api/payments/'+active,{...snapshot.callback?.data,cancel:true},undefined,undefined,{signal:AbortSignal.timeout(8000)});}catch{}
+  if(state.paymentId!==active)return true;
+  if(record?.number!=null){applyOrder(record);void drainPaymentRecovery(requestedStore);return true;}
+  resetCustomer();notice('결제 대기 10분이 지나 처음 화면으로 돌아왔습니다. 확인 중인 결제는 점주에게 문의해 주세요.');
+  void drainPaymentRecovery(requestedStore);return true;
+ }catch(error){notice(error.message);return true;}finally{expiring=false;}
+}
+setInterval(()=>{void expirePending();},1000);
+setInterval(()=>{void drainPaymentRecovery(requestedStore);},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void expirePending();});
+window.addEventListener('pageshow',()=>{void expirePending();});
+
 document.addEventListener('change',event=>{
   const input=event.target.closest('[data-quantity]');if(!input||busy)return;
   const i=Number(input.dataset.quantity),quantity=Number(input.value);
@@ -345,7 +371,7 @@ document.addEventListener("click",event=>{
     if(action==="pay") return pay();
     if(action==='receipt'&&order?.number!=null)return openReceipt(order.id);
     if(action==="resume") return resume();
-    if(action==="cancel-payment"){state.callback=null;applyOrder(await api("/api/payments/"+order.payment.id,{cancel:true}));return;}
+    if(action==="cancel-payment"){const record=await api("/api/payments/"+order.payment.id,{...state.callback?.data,cancel:true});state.callback=null;applyOrder(record);return;}
     if(action==="reload") return boot();
     if(["minus","plus","remove"].includes(action)) {
       await leaveCheckout();
@@ -374,6 +400,8 @@ async function boot() {
     try {applyOrder(await api("/api/orders/"+state.orderId));}
     catch(error) {if(error.status!==404)throw error;state=defaults();save();}
   }
+  if(await expirePending())return;
+  void drainPaymentRecovery(requestedStore);
   if(state.callback) await resume();
   else {if(!state.orderId&&!validDining()){state.page='welcome';save();}render();}
 }
@@ -425,4 +453,4 @@ setInterval(()=>{
 },250);
 document.addEventListener('visibilitychange',resetAdClock);
 reducedMotion.addEventListener('change',event=>{if(event.matches){adPaused=true;resetAdClock();const b=document.querySelector('[data-action=ad-pause]');if(b){b.setAttribute('aria-label','광고 자동 재생');b.setAttribute('aria-pressed','true');}if(adAnimation)paintAd();}});
-import {openReceipt} from './receipt-link.js?v=20261201-v1181-r2';
+import {openReceipt} from './receipt-link.js?v=20261202-v1182';
