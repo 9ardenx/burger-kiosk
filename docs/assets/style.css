@@ -170,3 +170,5 @@ dialog{padding:0;width:min(435px,calc(100% - 28px));max-height:92dvh;border:1px 
 @media(max-width:600px){.mast .bar{flex-wrap:wrap;gap:10px}.header-actions{margin-left:auto;gap:10px}.header-actions .header-link{font-size:.95rem}.header-fullscreen{font-size:.95rem}}
 
 .kiosk-install-guide{margin-top:24px}.kiosk-install-guide small{line-height:1.6;color:#52665d}.kiosk-install-guide [hidden]{display:none}
+
+.pending-payment{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 0;border-top:1px solid #d4ded7}.pending-payment p{margin:6px 0}.pending-payment small{display:block}.pending-payment button{flex-shrink:0}@media(max-width:600px){.pending-payment{align-items:stretch;flex-direction:column}}

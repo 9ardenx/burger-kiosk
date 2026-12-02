@@ -19,7 +19,7 @@ export function writeDeviceStore(store,storage){
 export function removeDeviceStore(storage=localStorage){storage.removeItem(DEVICE_STORE_KEY);if(storage.getItem(DEVICE_STORE_KEY)!==null)throw new Error('기기 연결을 해제하지 못했습니다. 다시 시도해 주세요.');}
 export function deviceRole(binding){return binding?(binding.role??'kiosk'):null;}
 export function deviceEntry(binding){
- const role=deviceRole(binding),version='20261201-v1181-r2';
+ const role=deviceRole(binding),version='20261202-v1182';
  if(role==='admin')return './admin.html?store='+binding.storeId+'&workspace=store&v='+version;
  if(role==='display')return './display.html?store='+binding.storeId+'&v='+version;
  return role==='kiosk'?'./?v='+version:'./setup.html?v='+version;

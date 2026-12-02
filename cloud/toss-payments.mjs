@@ -2,6 +2,16 @@ import {check} from './problems.mjs';
 import {storeId} from './store-context.mjs';
 import {receiptInsert,saveApproval} from './receipts.mjs';
 const sql=(db,q,...args)=>db.prepare(q).bind(...args);
+export const PAYMENT_WAIT_MS=10*60*1000;
+const expired=p=>Date.now()>=Date.parse(p.created_at.replace(' ','T')+'Z')+PAYMENT_WAIT_MS;
+export async function expireUnstartedToss(db){
+ // No approval request has been sent for these attempts. Keep the audit rows.
+ const now=Date.now(),cutoff=now-PAYMENT_WAIT_MS;
+ await db.batch([
+  sql(db,`UPDATE payment SET status='FAILED' WHERE mode='toss_test' AND status='PENDING' AND unixepoch(created_at)*1000<=? AND order_id IN(SELECT id FROM orders WHERE store_id=?) AND EXISTS(SELECT 1 FROM toss_checkout t WHERE t.payment_id=payment.id AND t.confirm_started=0 AND t.lease_until<?)`,cutoff,storeId(db),now),
+  sql(db,`UPDATE toss_checkout SET cancel_requested=1,phase='FAILED',last_error='결제 대기 10분이 지나 종료했습니다.',updated_at=? WHERE phase='OPEN' AND confirm_started=0 AND lease_until<? AND payment_id IN(SELECT p.id FROM payment p JOIN orders o ON o.id=p.order_id WHERE p.status='FAILED' AND unixepoch(p.created_at)*1000<=? AND o.store_id=?)`,now,now,cutoff,storeId(db))
+ ]);
+}
 const keyOK=(key,prefix)=>typeof key==='string'&&new RegExp('^'+prefix+'[A-Za-z0-9_-]{10,200}$').test(key);
 const matchingTestKeys=env=>keyOK(env.TOSS_CLIENT_KEY,'test_ck_')&&keyOK(env.TOSS_SECRET_KEY,'test_sk_');
 export function paymentConfig(env){
@@ -75,7 +85,7 @@ export async function resolveToss(db,env,customer,id,body){
   check(!p.payment_key||p.payment_key===body.paymentKey,'다른 결제 인증 정보입니다.',409,'PAYMENT_MISMATCH');
  }
  if(p.status!=='PENDING')return p.order_id;
- if(body.cancel===true)await sql(db,'UPDATE toss_checkout SET cancel_requested=1 WHERE payment_id=?',id).run();
+ if(body.cancel===true||expired(p))await sql(db,'UPDATE toss_checkout SET cancel_requested=1 WHERE payment_id=?',id).run();
  const owner=crypto.randomUUID(),now=Date.now();
  const locked=await sql(db,`UPDATE toss_checkout SET lease_owner=?,lease_until=?,updated_at=? WHERE payment_id=? AND lease_until<? AND EXISTS(SELECT 1 FROM payment WHERE id=? AND status='PENDING')`,owner,now+60000,now,id,now,id).run();
  if(!locked.meta.changes)return p.order_id;
@@ -93,7 +103,7 @@ export async function resolveToss(db,env,customer,id,body){
   p=await owned(db,id,customer);
   if(record?.status!=='DONE'){
    if(p.cancel_requested||p.cancelled_at){
-    if(!p.confirm_started)await fail(db,p,owner,'결제창을 닫았습니다. 다시 결제할 수 있습니다.');
+    if(!p.confirm_started)await fail(db,p,owner,expired(p)?'결제 대기 10분이 지나 종료했습니다. 새 주문을 시작해 주세요.':'결제창을 닫았습니다. 다시 결제할 수 있습니다.');
     else await note(db,id,owner,'이전 승인 결과를 확인 중입니다. 취소 완료 전에는 다시 결제하지 마세요.');
     return p.order_id;
    }

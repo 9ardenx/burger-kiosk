@@ -1,6 +1,6 @@
 import {franchiseStores} from './franchise.mjs';
 import {invitationPreview,acceptInvitation,sendInvitation} from './invitations.mjs';
-import {paymentConfig,beginToss,resolveToss} from './toss-payments.mjs';
+import {paymentConfig,beginToss,resolveToss,expireUnstartedToss} from './toss-payments.mjs';
 import {receiptInsert,receiptLink,readReceipt} from './receipts.mjs';
 import {refundToss} from './refunds.mjs';
 import {pairDisplay,displayOrders} from './display.mjs';
@@ -76,6 +76,8 @@ const orderSelect = `SELECT o.id,o.number,CASE WHEN o.cancelled_at IS NOT NULL T
     'options',json((SELECT json_group_array(json_object('name',x.name,'option_price',x.option_price))
       FROM order_item_option x WHERE x.item_id=i.id)))) FROM order_item i WHERE i.order_id=o.id) AS items,
   (SELECT CASE WHEN p.mode='toss_test' THEN json_object('id',p.id,'status',p.status,'mode',p.mode,
+    'expired',p.status!='SUCCESS' AND unixepoch(p.created_at)*1000+600000<=unixepoch('now')*1000,
+    'expires',CASE WHEN p.status='PENDING' THEN unixepoch(p.created_at)*1000+600000 END,'server_time',CASE WHEN p.status='PENDING' THEN unixepoch('now')*1000 END,
     'has_key',EXISTS(SELECT 1 FROM toss_checkout t WHERE t.payment_id=p.id AND t.payment_key IS NOT NULL),
     'needs_reconcile',EXISTS(SELECT 1 FROM toss_checkout t WHERE t.payment_id=p.id AND (t.confirm_started=1 OR t.cancel_requested=1)),
     'notice',(SELECT last_error FROM toss_checkout t WHERE t.payment_id=p.id))
@@ -317,6 +319,19 @@ async function adminRoute(db,env,path,request,body,ctx) {
   if(path==='/api/admin/notifications/test'&&body)return testPush(db,env,actor,body);
   if(path==='/api/admin/logout'&&body){if(actor.legacy)await statement(db,'DELETE FROM admin_session WHERE digest=?',actor.digest).run();return {ok:true};}
   if(role==='STAFF')check(path==='/api/admin/orders'&&!body||/^\/api\/admin\/orders\/[a-f0-9]{32}$/.test(path)&&body,'점주 권한이 필요한 기능입니다.',403,'ROLE_FORBIDDEN');
+  if(path==='/api/admin/pending-payments'&&!body){
+    await expireUnstartedToss(db);
+    const rows=await statement(db,orderSelect+" WHERE o.store_id=? AND o.number IS NULL AND EXISTS(SELECT 1 FROM payment p WHERE p.order_id=o.id AND p.mode='toss_test' AND p.status='PENDING') ORDER BY o.created_at LIMIT 100",storeId(db)).all();
+    return {orders:rows.results.map(toView)};
+  }
+  const pendingPayment=path.match(/^\/api\/admin\/pending-payments\/([a-f0-9]{32})$/);
+  if(pendingPayment&&body){
+    const row=await statement(db,'SELECT o.customer FROM payment p JOIN orders o ON o.id=p.order_id WHERE p.id=? AND o.store_id=?',pendingPayment[1],storeId(db)).first();
+    check(row,'결제 정보를 찾을 수 없습니다.',404);
+    const id=await resolveToss(db,env,row.customer,pendingPayment[1],{});
+    await scheduleNotifications(db,env,ctx,storeId(db),true);
+    return {order:await readOrder(db,id,row.customer)};
+  }
   if(path.startsWith('/api/admin/accounts')){
     check(!actor.legacy,'이메일 계정을 먼저 연결해 주세요.',403,'ACCOUNT_LOGIN_REQUIRED');
     if(path==='/api/admin/accounts'&&!body)return listMembers(db);

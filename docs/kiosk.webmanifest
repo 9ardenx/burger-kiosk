@@ -2,7 +2,7 @@
   "id": "./kiosk",
   "name": "3조 버거프차 고객 키오스크",
   "short_name": "고객 키오스크",
-  "start_url": "./?v=20261201-v1181-r2",
+  "start_url": "./?v=20261202-v1182",
   "scope": "./",
   "display": "fullscreen",
   "lang": "ko",

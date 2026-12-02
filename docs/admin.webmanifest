@@ -2,7 +2,7 @@
   "id": "./admin.html",
   "name": "버거 키오스크 매장 관리",
   "short_name": "매장 관리",
-  "start_url": "./?v=20261201-v1181-r2",
+  "start_url": "./?v=20261202-v1182",
   "scope": "./",
   "display": "standalone",
   "lang": "ko",
